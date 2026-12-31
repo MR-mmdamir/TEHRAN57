@@ -37,6 +37,8 @@ var mission_label: Label
 var main_menu_root: Control
 var menu_status_label: Label
 var day_phase := 0
+var garage_preview_root: Node3D
+var garage_preview_body: MeshInstance3D
 var sun_light: DirectionalLight3D
 var performance_telemetry: RefCounted
 func _ready() -> void:
@@ -59,6 +61,8 @@ func _ready() -> void:
 func _process(delta: float) -> void:
  if is_instance_valid(performance_telemetry):
   performance_telemetry.sample(delta)
+ if is_instance_valid(garage_preview_root):
+  garage_preview_root.rotate_y(delta * 0.32)
  if is_instance_valid(car):
   speed_label.text = "سرعت: %d km/h" % int(car.linear_velocity.length() * 3.6)
   var moved := Vector2(car.global_position.x-last_car_position.x,car.global_position.z-last_car_position.z).length()
@@ -727,33 +731,70 @@ func _open_dealership() -> void:
 func _open_garage() -> void:
  var win := Window.new()
  win.title = "گاراژ و تیونینگ"
- win.size = Vector2i(390,310)
+ win.size = Vector2i(430,560)
  win.transient = true
  win.exclusive = true
  var layout := VBoxContainer.new()
  layout.add_theme_constant_override("separation",10)
  win.add_child(layout)
  var heading := Label.new()
- heading.text = "تنظیمات خودرو"
+ heading.text = "گاراژ — پیکان ۱۳۵۷"
+ heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
  layout.add_child(heading)
+ var preview_container := SubViewportContainer.new()
+ preview_container.custom_minimum_size = Vector2(390,245)
+ preview_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+ var preview_viewport := SubViewport.new()
+ preview_viewport.size = Vector2i(780,490)
+ preview_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+ preview_viewport.own_world_3d = true
+ preview_container.add_child(preview_viewport)
+ layout.add_child(preview_container)
+ garage_preview_root = Node3D.new()
+ preview_viewport.add_child(garage_preview_root)
+ garage_preview_body = PeykanModel.build(garage_preview_root,Economy.selected_color(save_data))
+ for x in [-0.88,0.88]:
+  for z in [-1.35,1.35]:
+   var preview_wheel := MeshInstance3D.new()
+   var wheel_mesh := CylinderMesh.new()
+   wheel_mesh.top_radius = 0.36
+   wheel_mesh.bottom_radius = 0.36
+   wheel_mesh.height = 0.22
+   preview_wheel.mesh = wheel_mesh
+   preview_wheel.rotation_degrees.z = 90
+   preview_wheel.position = Vector3(x,0.36,z)
+   preview_wheel.material_override = _mat(Color(0.025,0.025,0.028),0.9)
+   garage_preview_root.add_child(preview_wheel)
+ var preview_camera := Camera3D.new()
+ preview_camera.position = Vector3(4.8,2.8,5.8)
+ preview_camera.look_at(Vector3(0,0.95,0),Vector3.UP)
+ preview_camera.current = true
+ preview_viewport.add_child(preview_camera)
+ var preview_light := DirectionalLight3D.new()
+ preview_light.rotation_degrees = Vector3(-42,-28,0)
+ preview_light.light_energy = 1.4
+ preview_viewport.add_child(preview_light)
+ var info_label := Label.new()
+ info_label.text = "پیکان ۱۳۵۷ — خودروی رایگان و فعال"
+ info_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+ layout.add_child(info_label)
  var paint := Button.new()
- paint.text = "تغییر رنگ بدنه (رایگان)"
+ paint.text = "تغییر رنگ بدنه"
  paint.pressed.connect(func():
   var palette := [Color(0.72,0.69,0.56),Color(0.12,0.24,0.52),Color(0.65,0.18,0.12),Color(0.12,0.12,0.13),Color(0.78,0.78,0.73)]
   var current := Economy.selected_color(save_data)
-  var next_color: Color = palette[(palette.find(current) + 1) % palette.size()]
+  var index := palette.find(current)
+  var next_color: Color = palette[(index + 1) % palette.size()]
   Economy.set_color(save_data,next_color)
   SaveScript.save_data(save_data)
-  if is_instance_valid(car_body_mesh):
+  if is_instance_valid(car_body_mesh) and car_body_mesh.material_override is StandardMaterial3D:
    (car_body_mesh.material_override as StandardMaterial3D).albedo_color = next_color
+  if is_instance_valid(garage_preview_body) and garage_preview_body.material_override is StandardMaterial3D:
+   (garage_preview_body.material_override as StandardMaterial3D).albedo_color = next_color
  )
  layout.add_child(paint)
- var info_label := Label.new()
- info_label.text = "رنگ بدنه رایگان است؛ ارتقای موتور هزینه دارد."
- info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
- layout.add_child(info_label)
  var engine := Button.new()
- engine.text = "ارتقای موتور — ۵۰۰ اعتبار"
+ engine.text = "ارتقای موتور — ۵۰۰ پول"
  engine.pressed.connect(func():
   if Economy.upgrade(save_data,"engine",500):
    SaveScript.save_data(save_data)
@@ -762,12 +803,22 @@ func _open_garage() -> void:
    if is_instance_valid(car):
     car.set("acceleration",float(car.get("acceleration"))+1.5)
   else:
-   info_label.text = "اعتبار کافی نیست."
+   info_label.text = "پول کافی نیست."
  )
  layout.add_child(engine)
  var close := Button.new()
  close.text = "بستن"
- close.pressed.connect(win.queue_free)
+ close.pressed.connect(func():
+  if is_instance_valid(garage_preview_root):
+   garage_preview_root = null
+   garage_preview_body = null
+  win.queue_free()
+ )
  layout.add_child(close)
+ win.close_requested.connect(func():
+  garage_preview_root = null
+  garage_preview_body = null
+  win.queue_free()
+ )
  hud.add_child(win)
  win.popup_centered()
