@@ -9,6 +9,14 @@ static func _material(color: Color, roughness: float = 0.55, metallic: float = 0
  material.metallic = metallic
  return material
 
+static func _paint_material(color: Color) -> StandardMaterial3D:
+ # Base automotive finish plus a distinct glossy clear-coat dielectric layer.
+ var material := _material(color,0.30,0.12)
+ material.clearcoat_enabled = true
+ material.clearcoat = 0.9
+ material.clearcoat_roughness = 0.10
+ return material
+
 static func _box(parent: Node3D, size: Vector3, position: Vector3, material: Material, rotation: Vector3 = Vector3.ZERO) -> MeshInstance3D:
  var mesh := BoxMesh.new()
  mesh.size = size
@@ -75,7 +83,7 @@ static func _build_body_shell(parent: Node3D, paint: Color) -> MeshInstance3D:
  var body := MeshInstance3D.new()
  body.name = "HighPolyBluePeykanBody"
  body.mesh = mesh
- body.material_override = _material(paint,0.27,0.12)
+ body.material_override = _paint_material(paint)
  parent.add_child(body)
  return body
 
@@ -129,7 +137,7 @@ static func build(parent: Node3D, paint: Color) -> MeshInstance3D:
  var red := _material(Color(0.62,0.035,0.025),0.3)
  var body := _build_body_shell(parent,paint)
  # Rounded wheel-arch lips add definition around each wheel opening.
- var arch_material := _material(paint.lightened(0.10),0.30,0.10)
+ var arch_material := _paint_material(paint.lightened(0.10))
  for side in [-1.0,1.0]:
   for wheel_z in [-1.35,1.35]:
    var arch := TorusMesh.new()
