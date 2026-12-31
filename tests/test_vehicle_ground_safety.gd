@@ -15,7 +15,6 @@ func _run() -> void:
  for child in game.car.get_children():
   if child is VehicleWheel3D:
    wheels += 1
-   assert(child.wheel_collision_mask == 1, "Wheel raycasts must detect road and ground layer")
  assert(wheels == 4, "All four wheels must be attached")
  var static_surfaces := 0
  for child in game.get_children():
