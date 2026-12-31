@@ -178,14 +178,18 @@ func _build_camera() -> void:
  add_child(follow_camera)
  follow_camera.current = true
  _update_camera()
-func _update_camera() -> void:
+func _update_camera(delta: float = 1.0) -> void:
  if not is_instance_valid(follow_camera) or not is_instance_valid(car):
   return
  var offsets := [Vector3(0,4.4,8.5),Vector3(0,3.0,5.2),Vector3(0,7.0,13.0),Vector3(0,1.9,-1.0),Vector3(0,1.35,0.2),Vector3(0,0.8,-2.6),Vector3(5,5,7)]
- follow_camera.global_position = car.global_position + car.global_transform.basis * offsets[camera_index]
- follow_camera.look_at(car.global_position + Vector3.UP, Vector3.UP)
-func _physics_process(_delta: float) -> void:
- _update_camera()
+ var desired_position := car.global_position + car.global_transform.basis * offsets[camera_index]
+ var look_target := car.global_position + Vector3.UP
+ var desired_basis := Basis.looking_at(look_target - desired_position, Vector3.UP)
+ var desired_transform := Transform3D(desired_basis, desired_position)
+ var blend := 1.0 - exp(-maxf(delta,0.001) * 6.0)
+ follow_camera.global_transform = follow_camera.global_transform.interpolate_with(desired_transform, blend)
+func _physics_process(delta: float) -> void:
+ _update_camera(delta)
 func _build_hud() -> void:
  hud = CanvasLayer.new()
  add_child(hud)
