@@ -37,7 +37,8 @@ var last_saved_distance_m := 0.0
 var mission_label: Label
 var main_menu_root: Control
 var menu_status_label: Label
-var day_phase := 0
+var day_phase := 1
+var graphics_quality := 1
 var garage_preview_root: Node3D
 var garage_preview_body: MeshInstance3D
 var vehicle_headlights: Array[SpotLight3D] = []
@@ -58,6 +59,7 @@ func _ready() -> void:
  _build_hud()
  _build_main_menu()
  _update_money()
+ _apply_graphics_quality()
  performance_telemetry = PerformanceTelemetry.new()
  performance_telemetry.begin_log()
  performance_telemetry.mark_startup_complete()
@@ -458,6 +460,12 @@ func _build_hud() -> void:
  menu_button.pressed.connect(_show_main_menu)
  hud.add_child(menu_button)
 
+func _apply_graphics_quality() -> void:
+ var quality_scale := [0.55,1.0,1.35][clampi(graphics_quality,0,2)]
+ sun_light.shadow_enabled = graphics_quality >= 1
+ rain_particles.amount = int((1450 if weather_index == 3 else 650) * quality_scale)
+ rain_splash_particles.amount = int((320 if weather_index == 3 else 160) * quality_scale)
+
 func _build_main_menu() -> void:
  main_menu_root = Control.new()
  main_menu_root.name = "MainMenuOverlay"
@@ -595,9 +603,8 @@ func _open_settings() -> void:
  quality.add_item("گرافیک بالا")
  quality.select(1)
  quality.item_selected.connect(func(index: int):
-  sun_light.shadow_enabled = index >= 1
-  rain_particles.amount = 350 if index == 0 else (650 if index == 1 else 1100)
-  rain_splash_particles.amount = 80 if index == 0 else (160 if index == 1 else 300)
+  graphics_quality = index
+  _apply_graphics_quality()
  )
  layout.add_child(quality)
  var close := Button.new()
@@ -702,8 +709,7 @@ func _next_weather() -> void:
   rain_audio_player.stop()
  rain_particles.emitting = wet
  rain_splash_particles.emitting = wet
- rain_particles.amount = 650 if weather_index == 2 else 1450
- rain_splash_particles.amount = 160 if weather_index == 2 else 320
+ _apply_graphics_quality()
  if is_instance_valid(asphalt_material):
   asphalt_material.roughness = lerpf(0.98,0.25,intensity) if wet else 0.98
   asphalt_material.metallic = 0.14 if wet else 0.0
