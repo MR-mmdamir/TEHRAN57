@@ -19,6 +19,8 @@ jobs:
         run: godot --headless --editor --path . --quit
       - name: Run economy and save tests
         run: godot --headless --path . --script res://tests/test_economy.gd
+      - name: Run save backup recovery and migration regression test
+        run: godot --headless --path . --script res://tests/test_save_recovery.gd
       - name: Run performance telemetry smoke test
         run: godot --headless --path . --script res://tests/test_performance_telemetry.gd
       - name: Run OSM chunk streaming regression test
