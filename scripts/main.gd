@@ -4,6 +4,7 @@ const SaveScript = preload("res://scripts/save_manager.gd")
 const Economy = preload("res://scripts/economy.gd")
 const OSMCity = preload("res://scripts/osm_city.gd")
 const PerformanceTelemetry = preload("res://scripts/performance_telemetry.gd")
+const PeykanModel = preload("res://scripts/peykan_model.gd")
 var car: VehicleBody3D
 var follow_camera: Camera3D
 var camera_modes := ["CHASE", "CLOSE", "FAR", "HOOD", "COCKPIT", "BUMPER", "CINEMATIC"]
@@ -135,12 +136,8 @@ func _build_car() -> void:
  car_collision.shape = car_shape
  car_collision.position = Vector3(0, 0.62, 0)
  car.add_child(car_collision)
- var body_mat := _mat(Economy.selected_color(save_data), 0.28)
- var glass_mat := _mat(Color(0.12, 0.2, 0.24), 0.12)
  var tire_mat := _mat(Color(0.025, 0.025, 0.028))
- car_body_mesh = _box(car, Vector3(2.0, 0.62, 4.1), Vector3(0, 0.65, 0), body_mat, false)
- _box(car, Vector3(1.72, 0.72, 1.9), Vector3(0, 1.28, -0.12), body_mat, false)
- _box(car, Vector3(1.62, 0.55, 1.55), Vector3(0, 1.32, -0.13), glass_mat, false)
+ car_body_mesh = PeykanModel.build(car, Economy.selected_color(save_data))
  for x in [-0.88, 0.88]:
   for z in [-1.35, 1.35]:
    var wheel := VehicleWheel3D.new()
@@ -164,6 +161,15 @@ func _build_car() -> void:
    wheel_visual.rotation_degrees.z = 90
    wheel_visual.material_override = tire_mat
    wheel.add_child(wheel_visual)
+   var hub := MeshInstance3D.new()
+   var hub_mesh := CylinderMesh.new()
+   hub_mesh.top_radius = 0.145
+   hub_mesh.bottom_radius = 0.145
+   hub_mesh.height = 0.235
+   hub.mesh = hub_mesh
+   hub.rotation_degrees.z = 90
+   hub.material_override = _mat(Color(0.62,0.64,0.65),0.28,0.75)
+   wheel.add_child(hub)
  for x in [-0.65, 0.65]:
   _box(car, Vector3(0.34, 0.18, 0.06), Vector3(x, 0.78, -2.08), _mat(Color(1.0, 0.91, 0.68), 0.2), false)
  _box(car, Vector3(1.7, 0.12, 0.08), Vector3(0, 0.7, 2.08), _mat(Color(0.55, 0.05, 0.035)), false)
