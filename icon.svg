@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#172b45"/><stop offset="1" stop-color="#426b7c"/></linearGradient><linearGradient id="car" x2="0" y2="1"><stop stop-color="#d8c99a"/><stop offset="1" stop-color="#8f7750"/></linearGradient></defs>
+<rect width="512" height="512" rx="96" fill="url(#sky)"/>
+<path d="M0 315h512v197H0z" fill="#26353b"/>
+<path d="M0 335h512" stroke="#d7b96c" stroke-width="8" stroke-dasharray="34 22"/>
+<path d="M44 300V185h48v115M105 300V140h65v160M181 300V205h44v95M342 300V155h54v145M410 300V190h58v110" fill="#a99b83" opacity=".85"/>
+<path d="M0 302h512" stroke="#d8c99a" stroke-width="5"/>
+<path d="M83 338h346l42 48v55H42v-55z" fill="url(#car)" stroke="#1b2226" stroke-width="12"/>
+<path d="M157 338l39-58h119l54 58z" fill="#d8c99a" stroke="#1b2226" stroke-width="10"/>
+<path d="M206 292h99l35 46H173z" fill="#26465a" stroke="#17252d" stroke-width="7"/>
+<circle cx="130" cy="435" r="37" fill="#11181d" stroke="#d5d0c0" stroke-width="10"/><circle cx="382" cy="435" r="37" fill="#11181d" stroke="#d5d0c0" stroke-width="10"/>
+<text x="256" y="95" text-anchor="middle" font-family="sans-serif" font-weight="bold" font-size="54" fill="#f3e7c7">TEHRAN 57</text>
+</svg>
