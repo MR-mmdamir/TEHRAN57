@@ -100,8 +100,8 @@ static func _build_roof(parent: Node3D, material: Material) -> void:
  for i in range(stations):
   var z0 := -0.98+1.96*float(i)/float(stations)
   var z1 := -0.98+1.96*float(i+1)/float(stations)
-  var end0 := minf(1.0,0.25+float(i)/3.0,float(stations-i)/3.0)
-  var end1 := minf(1.0,0.25+float(i+1)/3.0,float(stations-i-1)/3.0)
+  var end0 := minf(1.0,minf(0.25+float(i)/3.0,float(stations-i)/3.0))
+  var end1 := minf(1.0,minf(0.25+float(i+1)/3.0,float(stations-i-1)/3.0))
   for j in range(around):
    var a0 := TAU*float(j)/float(around)
    var a1 := TAU*float(j+1)/float(around)
