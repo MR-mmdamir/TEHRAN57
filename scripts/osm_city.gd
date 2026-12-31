@@ -1,18 +1,19 @@
 extends Node3D
 
 const UrbanDetails = preload("res://scripts/urban_details.gd")
+const HistoricBazaar = preload("res://scripts/historic_bazaar_layout.gd")
 
 signal map_loaded(road_segments: int, buildings: int)
 
-@export var center_lat := 35.6892
-@export var center_lon := 51.3890
-@export var radius_degrees := 0.02
-@export var max_buildings := 1600
+@export var center_lat := 35.6768
+@export var center_lon := 51.4186
+@export var radius_degrees := 0.0065
+@export var max_buildings := 2400
 @export var chunk_size := 192.0
 @export var chunk_radius := 2
 @export var refresh_interval := 0.35
 
-const CACHE_PATH := "user://tehran57_osm_cache.json"
+const CACHE_PATH := "user://tehran57_bazaar_osm_cache_v2.json"
 const OVERPASS_URL := "https://overpass-api.de/api/interpreter?data="
 
 var request_node: HTTPRequest
@@ -139,7 +140,7 @@ func _ensure_record(key: Vector2i) -> Dictionary:
   chunk_records[key] = {"roads": [], "buildings": []}
  return chunk_records[key]
 
-func _build_records(data: Dictionary) -> void:
+func _build_records(data: Dictionary, allow_fallback: bool = true) -> void:
  chunk_records.clear()
  loaded_chunks.clear()
  for child in get_children():
