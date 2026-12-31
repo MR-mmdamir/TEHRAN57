@@ -122,15 +122,16 @@ func _build_interface() -> void:
  add_child(shade)
  var fade := ColorRect.new()
  fade.color = Color(0.012,0.022,0.03,0.80)
- fade.anchor_right = 0.43
+ var portrait := get_viewport_rect().size.x < get_viewport_rect().size.y
+ fade.anchor_right = 1.0 if portrait else 0.43
  fade.anchor_bottom = 1.0
  fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
  add_child(fade)
  var panel := PanelContainer.new()
  panel.anchor_left = 0.035
- panel.anchor_top = 0.055
- panel.anchor_right = 0.39
- panel.anchor_bottom = 0.945
+ panel.anchor_top = 0.035 if portrait else 0.055
+ panel.anchor_right = 0.95 if portrait else 0.39
+ panel.anchor_bottom = 0.97 if portrait else 0.945
  var panel_style := StyleBoxFlat.new()
  panel_style.bg_color = Color(0.035,0.052,0.065,0.95)
  panel_style.border_color = Color(0.50,0.39,0.24,0.9)
