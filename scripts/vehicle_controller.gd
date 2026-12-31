@@ -27,10 +27,6 @@ func _physics_process(_delta: float) -> void:
    mode_power=0.9
    mode_steering=0.9
  engine_force = throttle*acceleration*mode_power if speed < max_speed*mode_power else 0.0
- brake = brake_input*braking_force
- steering = -steer_input*steering_limit*mode_steering
  var handbrake := Input.is_action_pressed("handbrake")
- for wheel_name in ["RearLeft","RearRight"]:
-  var wheel := get_node_or_null(wheel_name) as VehicleWheel3D
-  if wheel:
-   wheel.brake = 42.0 if handbrake else brake_input*braking_force
+ brake = 42.0 if handbrake else brake_input*braking_force
+ steering = -steer_input*steering_limit*mode_steering
