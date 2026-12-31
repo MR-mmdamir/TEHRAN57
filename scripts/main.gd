@@ -327,7 +327,8 @@ func _build_city_block() -> void:
  # Large continuous safety ground prevents void exposure while streamed streets load.
  var ground := _mat(Color(0.34,0.32,0.27),0.98)
  _box(self,Vector3(1900,0.5,1900),Vector3(0,-0.25,0),ground,true)
-\nfunc _build_car() -> void:
+
+func _build_car() -> void:
  car = VehicleBody3D.new()
  car.name = "Peykan_Prototype"
  car.set_script(VehicleScript)
