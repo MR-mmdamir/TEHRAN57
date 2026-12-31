@@ -220,3 +220,14 @@ func _spawn_chunk(key: Vector2i) -> void:
   building.material_override = building_materials[int(building_data["material"])]
   building.position = building_data["position"]
   chunk.add_child(building)
+
+
+func set_wetness(enabled: bool, intensity: float = 1.0) -> void:
+ if road_material == null:
+  return
+ if enabled:
+  road_material.roughness = lerpf(0.96, 0.24, clampf(intensity, 0.0, 1.0))
+  road_material.metallic = lerpf(0.0, 0.16, clampf(intensity, 0.0, 1.0))
+ else:
+  road_material.roughness = 0.96
+  road_material.metallic = 0.0
