@@ -6,6 +6,36 @@ const CATALOG := {
  "bmw_e21_1978":{"name":"ب‌ام‌و سری ۳ E21","price":11000,"color":Color(0.12,0.24,0.52),"power":1.3},
  "cadillac_1978":{"name":"کادیلاک سویل","price":16000,"color":Color(0.22,0.35,0.25),"power":1.42}
 }
+static func _has_transaction(data: Dictionary, transaction_id: String) -> bool:
+ for entry in data.get("transactions", []):
+  if str(entry.get("id", "")) == transaction_id:
+   return true
+ return false
+
+static func add_income(data: Dictionary, amount: int, source: String, transaction_id: String) -> bool:
+ if amount <= 0 or transaction_id.is_empty() or _has_transaction(data, transaction_id):
+  return false
+ data["credits"] = int(data.get("credits", 0)) + amount
+ data["income_total"] = int(data.get("income_total", 0)) + amount
+ var transactions: Array = data.get("transactions", [])
+ transactions.append({"id":transaction_id,"type":"income","amount":amount,"source":source,"timestamp":Time.get_unix_time_from_system()})
+ if transactions.size() > 500:
+  transactions.pop_front()
+ data["transactions"] = transactions
+ return true
+
+static func _add_expense(data: Dictionary, amount: int, source: String, transaction_id: String) -> bool:
+ if amount <= 0 or int(data.get("credits", 0)) < amount or _has_transaction(data, transaction_id):
+  return false
+ data["credits"] = int(data.get("credits", 0)) - amount
+ data["expense_total"] = int(data.get("expense_total", 0)) + amount
+ var transactions: Array = data.get("transactions", [])
+ transactions.append({"id":transaction_id,"type":"expense","amount":amount,"source":source,"timestamp":Time.get_unix_time_from_system()})
+ if transactions.size() > 500:
+  transactions.pop_front()
+ data["transactions"] = transactions
+ return true
+
 static func buy(data: Dictionary, vehicle_id: String) -> bool:
  if not CATALOG.has(vehicle_id):
   return false
@@ -16,18 +46,19 @@ static func buy(data: Dictionary, vehicle_id: String) -> bool:
  var price: int = CATALOG[vehicle_id]["price"]
  if int(data.get("credits",0)) < price:
   return false
- data["credits"]=int(data.get("credits",0))-price
+ if not _add_expense(data, price, "خرید خودرو: " + str(CATALOG[vehicle_id]["name"]), "vehicle_purchase:" + vehicle_id):
+  return false
  owned.append(vehicle_id)
  data["owned_vehicles"]=owned
  data["selected_vehicle"]=vehicle_id
  data["vehicle_colors"]=data.get("vehicle_colors",{})
  return true
 static func upgrade(data: Dictionary, key: String, cost: int) -> bool:
- if int(data.get("credits",0)) < cost:
-  return false
- data["credits"]=int(data.get("credits",0))-cost
  var upgrades: Dictionary=data.get("upgrades",{})
- upgrades[key]=int(upgrades.get(key,0))+1
+ var next_level := int(upgrades.get(key,0)) + 1
+ if not _add_expense(data, cost, "ارتقای " + key, "upgrade:" + key + ":" + str(next_level)):
+  return false
+ upgrades[key]=next_level
  data["upgrades"]=upgrades
  return true
 static func selected_color(data: Dictionary) -> Color:
