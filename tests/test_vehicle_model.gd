@@ -5,7 +5,7 @@ func _initialize() -> void:
  var preview_root := Node3D.new()
  var body: MeshInstance3D = PeykanModel.build(preview_root, Color(0.72,0.69,0.56))
  assert(is_instance_valid(body))
- assert(body.mesh is BoxMesh)
+ assert(body.mesh is ArrayMesh)
  assert(preview_root.get_child_count() >= 45)
  var glass_count := 0
  for node in preview_root.get_children():
