@@ -1,7 +1,7 @@
 name: Android APK build and release
 on:
   push:
-    branches: [main, feature/v0.3.0-beta]
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: write
@@ -187,7 +187,7 @@ jobs:
           retention-days: 90
 
       - name: انتشار نسخه آزمایشی در GitHub Releases
-        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/feature/v0.3.0-beta' && contains(github.event.head_commit.message, '[release-v0.3]')
+        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[release-v0.3]')
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v0.3.0-beta
