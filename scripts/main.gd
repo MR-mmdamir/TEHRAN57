@@ -25,6 +25,7 @@ var weather_index := 0
 var car_body_mesh: MeshInstance3D
 var rain_particles: GPUParticles3D
 var rain_splash_particles: GPUParticles3D
+var rain_audio_player: AudioStreamPlayer
 var asphalt_material: StandardMaterial3D
 var city_streamer: Node3D
 var camera_distance_scale := 1.0
@@ -145,6 +146,7 @@ func _build_environment() -> void:
  rain_process.emission_box_extents = Vector3(22.0, 10.0, 22.0)
  rain_particles.local_coords = false
  add_child(rain_particles)
+ _build_rain_audio()
  rain_splash_particles = GPUParticles3D.new()
  rain_splash_particles.name = "WorldRainImpacts"
  rain_splash_particles.amount = 280
@@ -170,7 +172,33 @@ func _build_environment() -> void:
  splash_mesh.material = splash_material
  rain_splash_particles.draw_pass_1 = splash_mesh
  rain_splash_particles.local_coords = false
- add_child(rain_splash_particles)
+ add_child(rain_splash_particles) 
+func _build_rain_audio() -> void:
+ var sample_rate := 22050
+ var stream := AudioStreamWAV.new()
+ stream.format = AudioStreamWAV.FORMAT_16_BITS
+ stream.mix_rate = sample_rate
+ stream.stereo = false
+ stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+ var samples := PackedByteArray()
+ samples.resize(sample_rate * 2)
+ var rng := RandomNumberGenerator.new()
+ rng.randomize()
+ var filtered := 0.0
+ for i in range(sample_rate):
+  filtered = lerpf(filtered,rng.randf_range(-1.0,1.0),0.12)
+  var sample := int(clampf(filtered * 0.34,-1.0,1.0) * 32767.0)
+  samples[i * 2] = sample & 0xff
+  samples[i * 2 + 1] = (sample >> 8) & 0xff
+ stream.data = samples
+ stream.loop_begin = 0
+ stream.loop_end = sample_rate
+ rain_audio_player = AudioStreamPlayer.new()
+ rain_audio_player.name = "RainAmbience"
+ rain_audio_player.stream = stream
+ rain_audio_player.volume_db = -16.0
+ add_child(rain_audio_player)
+
 func _build_city_block() -> void:
  asphalt_material = _mat(Color(0.12, 0.14, 0.15), 0.98)
  var asphalt_noise := NoiseTexture2D.new()
@@ -666,6 +694,12 @@ func _next_weather() -> void:
  weather_index = (weather_index + 1) % weather_modes.size()
  var wet := weather_index == 2 or weather_index == 3
  var intensity := 1.0 if weather_index == 3 else 0.45
+ if wet:
+  rain_audio_player.volume_db = -16.0 if weather_index == 2 else -10.0
+  if not rain_audio_player.playing:
+   rain_audio_player.play()
+ elif rain_audio_player.playing:
+  rain_audio_player.stop()
  rain_particles.emitting = wet
  rain_splash_particles.emitting = wet
  rain_particles.amount = 650 if weather_index == 2 else 1450
