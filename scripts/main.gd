@@ -76,7 +76,7 @@ func _build_city_block() -> void:
  var asphalt := _mat(Color(0.12, 0.14, 0.15), 0.98)
  var concrete := _mat(Color(0.48, 0.47, 0.43))
  var ground := _mat(Color(0.36, 0.34, 0.29))
- _box(self, Vector3(220, 0.5, 220), Vector3(0, -0.5, 0), ground)
+ _box(self, Vector3(3200, 0.5, 3200), Vector3(0, -0.5, 0), ground)
  # Procedural test grid only; it is not real Tehran GIS data.
  for i in range(-4, 5):
   _box(self, Vector3(220, 0.08, 12), Vector3(0, -0.18, i * 42), asphalt, false)
@@ -93,7 +93,7 @@ func _build_car() -> void:
  car.name = "Peykan_Prototype"
  car.set_script(VehicleScript)
  add_child(car)
- car.position = Vector3(0, 0.9, 0)
+ car.position = Vector3(0, 0.55, 0)
  car.mass = 1120.0
  car.linear_damp = 0.12
  car.angular_damp = 1.8
@@ -113,7 +113,7 @@ func _build_car() -> void:
   for z in [-1.35, 1.35]:
    var wheel := VehicleWheel3D.new()
    wheel.name = ("Front" if z < 0.0 else "Rear") + ("Left" if x < 0.0 else "Right")
-   wheel.position = Vector3(x, 0.34, z)
+   wheel.position = Vector3(x, 0.10, z)
    wheel.wheel_radius = 0.36
    wheel.suspension_rest_length = 0.22
    wheel.suspension_stiffness = 28.0
@@ -329,6 +329,10 @@ func _open_garage() -> void:
    (car_body_mesh.material_override as StandardMaterial3D).albedo_color = next
  )
  layout.add_child(paint)
+ var info_label := Label.new()
+ info_label.text = "رنگ بدنه رایگان است؛ ارتقای موتور هزینه دارد."
+ info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+ layout.add_child(info_label)
  var engine := Button.new()
  engine.text = "ارتقای موتور — ۵۰۰ اعتبار"
  engine.pressed.connect(func():
@@ -342,10 +346,6 @@ func _open_garage() -> void:
    info_label.text = "اعتبار کافی نیست."
  )
  layout.add_child(engine)
- var info_label := Label.new()
- info_label.text = "رنگ بدنه رایگان است؛ ارتقای موتور هزینه دارد."
- info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
- layout.add_child(info_label)
  var close := Button.new()
  close.text = "بستن"
  close.pressed.connect(win.queue_free)
