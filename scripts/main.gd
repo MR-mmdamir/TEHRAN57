@@ -115,7 +115,7 @@ func _build_car() -> void:
    wheel.name = ("Front" if z < 0.0 else "Rear") + ("Left" if x < 0.0 else "Right")
    wheel.position = Vector3(x, 0.10, z)
    wheel.wheel_radius = 0.36
-   wheel.suspension_rest_length = 0.22
+   wheel.wheel_rest_length = 0.22
    wheel.suspension_stiffness = 28.0
    wheel.damping_compression = 4.2
    wheel.damping_relaxation = 5.0
