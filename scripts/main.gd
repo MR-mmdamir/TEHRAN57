@@ -35,6 +35,7 @@ var wind_playback: AudioStreamGeneratorPlayback
 var wind_rng := RandomNumberGenerator.new()
 var wind_filter := 0.0
 var asphalt_material: StandardMaterial3D
+var speed_blur_material: ShaderMaterial
 var city_streamer: Node3D
 var camera_distance_scale := 1.0
 var camera_height_offset := 0.0
@@ -108,7 +109,7 @@ func _process(delta: float) -> void:
   elif is_instance_valid(mission_label):
    mission_label.text = "مأموریت: %.0f متر | %.0f ثانیه" % [distance_mission_progress,180.0-distance_mission_elapsed]
  if is_instance_valid(car):
-  speed_label.text = "سرعت: %d km/h" % int(car.linear_velocity.length() * 3.6)
+  speed_label.text = "%d" % int(car.linear_velocity.length() * 3.6)
   if is_instance_valid(rpm_label):
    var throttle := Input.get_action_strength("accelerate")
    rpm_label.text = "دور موتور: %d RPM" % int(clampf(750.0 + throttle * 3200.0 + car.linear_velocity.length() * 65.0,750.0,6200.0))
@@ -128,6 +129,8 @@ func _process(delta: float) -> void:
    was_colliding = colliding
   if is_instance_valid(gear_label):
    gear_label.text = "دنده: " + str(car.call("gear_label"))
+  if is_instance_valid(mission_label) and not distance_mission_active:
+   mission_label.text = "مسافت: %.1f km" % (float(save_data.get("total_distance_m",0.0))/1000.0)
   if is_instance_valid(nitro_label):
    nitro_label.text = "نیترو: %d%%" % int(float(car.get("nitro_amount")) * 100.0)
   var weather_anchor := follow_camera.global_position if is_instance_valid(follow_camera) else car.global_position
@@ -312,20 +315,87 @@ func _build_rain_audio() -> void:
  add_child(rain_audio_player)
 
 func _build_city_block() -> void:
- asphalt_material = _mat(Color(0.12,0.14,0.15),0.98)
- var asphalt_noise := NoiseTexture2D.new()
- var asphalt_noise_source := FastNoiseLite.new()
- asphalt_noise_source.frequency = 0.035
- asphalt_noise_source.fractal_octaves = 3
- asphalt_noise.noise = asphalt_noise_source
- asphalt_noise.width = 256
- asphalt_noise.height = 256
- asphalt_noise.seamless = true
- asphalt_material.roughness_texture = asphalt_noise
- # Large continuous safety ground prevents void exposure while streamed streets load.
- var ground := _mat(Color(0.34,0.32,0.27),0.98)
+ # Multi-scale procedural asphalt: broad worn patches plus fine aggregate grain.
+ asphalt_material = _mat(Color(0.52,0.54,0.56),0.98)
+ var asphalt_grain := NoiseTexture2D.new()
+ var asphalt_grain_source := FastNoiseLite.new()
+ asphalt_grain_source.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+ asphalt_grain_source.frequency = 0.075
+ asphalt_grain_source.fractal_type = FastNoiseLite.FRACTAL_FBM
+ asphalt_grain_source.fractal_octaves = 4
+ asphalt_grain_source.fractal_lacunarity = 2.1
+ asphalt_grain_source.fractal_gain = 0.58
+ asphalt_grain.noise = asphalt_grain_source
+ asphalt_grain.width = 512
+ asphalt_grain.height = 512
+ asphalt_grain.seamless = true
+
+ asphalt_material.albedo_texture = asphalt_grain
+ asphalt_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+ asphalt_material.uv1_scale = Vector3(5.5,5.5,5.5)
+ asphalt_material.roughness_texture = asphalt_grain
+ asphalt_material.roughness = 0.94
+ # A second low-frequency layer breaks up the uniform asphalt tint.
+ var asphalt_wear := NoiseTexture2D.new()
+ var asphalt_wear_source := FastNoiseLite.new()
+ asphalt_wear_source.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+ asphalt_wear_source.frequency = 0.012
+ asphalt_wear_source.fractal_type = FastNoiseLite.FRACTAL_FBM
+ asphalt_wear_source.fractal_octaves = 3
+ asphalt_wear_source.fractal_lacunarity = 2.1
+ asphalt_wear_source.fractal_gain = 0.62
+ asphalt_wear.noise = asphalt_wear_source
+ asphalt_wear.width = 512
+ asphalt_wear.height = 512
+ asphalt_wear.seamless = true
+
+ asphalt_material.detail_enabled = true
+ asphalt_material.detail_albedo = asphalt_wear
+ asphalt_material.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
+ asphalt_material.detail_uv_layer = BaseMaterial3D.DETAIL_UV_1
+ asphalt_material.detail_uv1_scale = Vector3(0.8,0.8,0.8)
+ # Dusty Tehran soil with mottled sand/clay variation and subtle roughness.
+ var ground := _mat(Color(0.66,0.60,0.47),1.0)
+ var soil_noise := NoiseTexture2D.new()
+ var soil_noise_source := FastNoiseLite.new()
+ soil_noise_source.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+ soil_noise_source.frequency = 0.022
+ soil_noise_source.fractal_type = FastNoiseLite.FRACTAL_FBM
+ soil_noise_source.fractal_octaves = 5
+ soil_noise_source.fractal_lacunarity = 2.1
+ soil_noise_source.fractal_gain = 0.66
+ soil_noise.noise = soil_noise_source
+ soil_noise.width = 512
+ soil_noise.height = 512
+ soil_noise.seamless = true
+
+ ground.albedo_texture = soil_noise
+ ground.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+ ground.uv1_scale = Vector3(8.0,8.0,8.0)
+ ground.roughness_texture = soil_noise
+ ground.roughness = 1.0
+ # Fine dirt detail on a second UV layer prevents a flat-color appearance.
+ var soil_grain := NoiseTexture2D.new()
+ var soil_grain_source := FastNoiseLite.new()
+ soil_grain_source.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+ soil_grain_source.frequency = 0.14
+ soil_grain_source.fractal_type = FastNoiseLite.FRACTAL_FBM
+ soil_grain_source.fractal_octaves = 3
+ soil_grain_source.fractal_lacunarity = 2.1
+ soil_grain_source.fractal_gain = 0.55
+ soil_grain.noise = soil_grain_source
+ soil_grain.width = 512
+ soil_grain.height = 512
+ soil_grain.seamless = true
+
+ ground.detail_enabled = true
+ ground.detail_albedo = soil_grain
+ ground.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
+ ground.detail_uv_layer = BaseMaterial3D.DETAIL_UV_1
+ ground.detail_uv1_scale = Vector3(1.7,1.7,1.7)
  _box(self,Vector3(1900,0.5,1900),Vector3(0,-0.25,0),ground,true)
-\nfunc _build_car() -> void:
+
+func _build_car() -> void:
  car = VehicleBody3D.new()
  car.name = "Peykan_Prototype"
  car.set_script(VehicleScript)
@@ -347,7 +417,7 @@ func _build_city_block() -> void:
  car_collision.position = Vector3(0, 0.62, 0)
  car.add_child(car_collision)
  var tire_mat := _mat(Color(0.025, 0.025, 0.028))
- car_body_mesh = PeykanModel.build(car, Economy.selected_color(save_data))
+ car_body_mesh = PeykanModel.build(car, Color(0.035,0.20,0.62))
  for x in [-0.88, 0.88]:
   for z in [-1.35, 1.35]:
    var wheel := VehicleWheel3D.new()
@@ -476,6 +546,8 @@ func _update_camera(delta: float = 0.016) -> void:
   var blend := 1.0 - exp(-maxf(delta,0.001) * smoothing)
   follow_camera.global_transform = follow_camera.global_transform.interpolate_with(desired_transform, blend)
  follow_camera.fov = lerpf(70.0, 82.0, clampf(speed_kmh / 155.0, 0.0, 1.0))
+ if is_instance_valid(speed_blur_material):
+  speed_blur_material.set_shader_parameter("blur_strength", clampf((speed_kmh - 38.0) / 125.0, 0.0, 1.0))
 
 func _physics_process(delta: float) -> void:
  _recover_vehicle_if_needed(delta)
@@ -517,119 +589,228 @@ func _has_obstacle_collision() -> bool:
  return false
 func _build_hud() -> void:
  hud = CanvasLayer.new()
+ hud.name = "DrivingHUD"
  add_child(hud)
- var panel := PanelContainer.new()
- panel.position = Vector2(18,18)
- panel.custom_minimum_size = Vector2(260,100)
- hud.add_child(panel)
- var column := VBoxContainer.new()
- panel.add_child(column)
- speed_label = Label.new()
- speed_label.text = "سرعت: 0 km/h"
- column.add_child(speed_label)
- money_label = Label.new()
- column.add_child(money_label)
- status_label = Label.new()
- status_label.text = "حالت رانندگی: آرکید | دوربین: CHASE"
- column.add_child(status_label)
+ var root := Control.new()
+ root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+ root.mouse_filter = Control.MOUSE_FILTER_PASS
+ hud.add_child(root)
  var screen_size := get_viewport().get_visible_rect().size
+ # Peripheral radial streaks are composited before HUD controls; the lower-center
+ # focus mask keeps the player car visually sharp in the chase camera.
+ var blur_layer := ColorRect.new()
+ blur_layer.name = "PeripheralSpeedBlur"
+ blur_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+ blur_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+ var blur_shader := Shader.new()
+ blur_shader.code = """
+shader_type canvas_item;
+render_mode unshaded;
+uniform sampler2D screen_texture : hint_screen_texture, filter_linear_mipmap;
+uniform float blur_strength : hint_range(0.0, 1.0) = 0.0;
+void fragment() {
+ vec2 uv = SCREEN_UV;
+ vec2 radial = uv - vec2(0.5, 0.53);
+ float radius = length(radial);
+ float peripheral = smoothstep(0.22, 0.72, radius);
+ float car_protection = 1.0 - smoothstep(0.12, 0.30, length((uv - vec2(0.5, 0.70)) * vec2(1.0, 1.35)));
+ float mask = peripheral * (1.0 - car_protection);
+ vec2 direction = normalize(radial + vec2(0.0001));
+ float amount = blur_strength * mask * 0.012;
+ vec4 blurred = texture(screen_texture, uv - direction * amount)
+  + texture(screen_texture, uv - direction * amount * 0.5)
+  + texture(screen_texture, uv)
+  + texture(screen_texture, uv + direction * amount * 0.5)
+  + texture(screen_texture, uv + direction * amount);
+ blurred *= 0.2;
+ COLOR = mix(texture(screen_texture, uv), blurred, blur_strength * mask * 0.88);
+}
+"""
+ speed_blur_material = ShaderMaterial.new()
+ speed_blur_material.shader = blur_shader
+ blur_layer.material = speed_blur_material
+ root.add_child(blur_layer)
+ # Compact circular speedometer, inspired by the supplied mobile-driving reference.
+ var dial := PanelContainer.new()
+ dial.position = Vector2(18,18)
+ dial.custom_minimum_size = Vector2(132,132)
+ var dial_style := StyleBoxFlat.new()
+ dial_style.bg_color = Color(0.025,0.035,0.045,0.88)
+ dial_style.border_color = Color(0.68,0.72,0.74,0.85)
+ dial_style.set_border_width_all(3)
+ dial_style.set_corner_radius_all(66)
+ dial.add_theme_stylebox_override("panel",dial_style)
+ root.add_child(dial)
+ var dial_column := VBoxContainer.new()
+ dial_column.alignment = BoxContainer.ALIGNMENT_CENTER
+ dial_column.add_theme_constant_override("separation",0)
+ dial.add_child(dial_column)
+ speed_label = Label.new()
+ speed_label.text = "0"
+ speed_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+ speed_label.add_theme_font_size_override("font_size",34)
+ speed_label.add_theme_color_override("font_color",Color(0.96,0.97,0.98))
+ dial_column.add_child(speed_label)
+ var speed_unit := Label.new()
+ speed_unit.text = "km/h"
+ speed_unit.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+ speed_unit.add_theme_font_size_override("font_size",12)
+ speed_unit.add_theme_color_override("font_color",Color(0.68,0.74,0.78))
+ dial_column.add_child(speed_unit)
+ var dial_caption := Label.new()
+ dial_caption.text = "TEHRAN 57"
+ dial_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+ dial_caption.add_theme_font_size_override("font_size",9)
+ dial_caption.add_theme_color_override("font_color",Color(0.78,0.64,0.39))
+ dial_column.add_child(dial_caption)
+ var limit_sign := PanelContainer.new()
+ limit_sign.position = Vector2(164,27)
+ limit_sign.custom_minimum_size = Vector2(56,56)
+ var limit_style := StyleBoxFlat.new()
+ limit_style.bg_color = Color(0.96,0.96,0.93,0.98)
+ limit_style.border_color = Color(0.72,0.12,0.10)
+ limit_style.set_border_width_all(4)
+ limit_style.set_corner_radius_all(28)
+ limit_sign.add_theme_stylebox_override("panel",limit_style)
+ root.add_child(limit_sign)
+ var limit_label := Label.new()
+ limit_label.text = "۳۰"
+ limit_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+ limit_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+ limit_label.add_theme_font_size_override("font_size",21)
+ limit_label.add_theme_color_override("font_color",Color(0.08,0.08,0.08))
+ limit_sign.add_child(limit_label)
+ # Distance-based progress replaces a fake XP counter until a real XP economy exists.
+ var progress_panel := PanelContainer.new()
+ progress_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
+ progress_panel.position = Vector2(-92,18)
+ progress_panel.custom_minimum_size = Vector2(184,42)
+ var progress_style := StyleBoxFlat.new()
+ progress_style.bg_color = Color(0.025,0.035,0.045,0.78)
+ progress_style.set_corner_radius_all(12)
+ progress_style.content_margin_left = 10
+ progress_style.content_margin_right = 10
+ progress_panel.add_theme_stylebox_override("panel",progress_style)
+ root.add_child(progress_panel)
+ mission_label = Label.new()
+ mission_label.text = "مسافت: %.1f km" % (float(save_data.get("total_distance_m",0.0))/1000.0)
+ mission_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+ mission_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+ mission_label.add_theme_font_size_override("font_size",15)
+ progress_panel.add_child(mission_label)
+ money_label = Label.new()
+ money_label.text = "اعتبار: %d" % int(save_data.get("credits",0))
+ money_label.position = Vector2(18,158)
+ money_label.add_theme_font_size_override("font_size",14)
+ money_label.add_theme_color_override("font_color",Color(0.96,0.86,0.62))
+ root.add_child(money_label)
+ status_label = Label.new()
+ status_label.text = "آماده رانندگی"
+ status_label.position = Vector2(18,181)
+ status_label.add_theme_font_size_override("font_size",11)
+ status_label.add_theme_color_override("font_color",Color(0.86,0.9,0.92))
+ root.add_child(status_label)
  gear_label = Label.new()
  gear_label.text = "دنده: 1"
- gear_label.position = Vector2(18, 124)
- hud.add_child(gear_label)
+ gear_label.position = Vector2(screen_size.x*0.5-34,screen_size.y-100)
+ gear_label.custom_minimum_size = Vector2(68,34)
+ gear_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+ gear_label.add_theme_font_size_override("font_size",18)
+ gear_label.add_theme_color_override("font_color",Color(1.0,0.88,0.62))
+ root.add_child(gear_label)
  rpm_label = Label.new()
- rpm_label.text = "دور موتور: 750 RPM"
- rpm_label.position = Vector2(18, 150)
- hud.add_child(rpm_label)
+ rpm_label.text = "750 RPM"
+ rpm_label.position = Vector2(18,screen_size.y-188)
+ rpm_label.add_theme_font_size_override("font_size",11)
+ rpm_label.add_theme_color_override("font_color",Color(0.78,0.83,0.86))
+ root.add_child(rpm_label)
  nitro_label = Label.new()
- nitro_label.text = "نیترو: 100%"
- nitro_label.position = Vector2(18, 176)
- hud.add_child(nitro_label)
- var transmission_controls := HBoxContainer.new()
- transmission_controls.position = Vector2(18, maxf(18.0,screen_size.y-174.0))
- hud.add_child(transmission_controls)
- var down_button := Button.new()
- down_button.text = "دنده −"
- down_button.custom_minimum_size = Vector2(92,52)
+ nitro_label.text = "نیترو 100%"
+ nitro_label.position = Vector2(screen_size.x-130,screen_size.y-188)
+ nitro_label.add_theme_font_size_override("font_size",12)
+ nitro_label.add_theme_color_override("font_color",Color(0.55,0.86,1.0))
+ root.add_child(nitro_label)
+ # Large steering arrows grouped as a steering control on the lower-left.
+ var steering_panel := PanelContainer.new()
+ steering_panel.position = Vector2(18,screen_size.y-142)
+ steering_panel.custom_minimum_size = Vector2(168,112)
+ var steering_style := StyleBoxFlat.new()
+ steering_style.bg_color = Color(0.025,0.035,0.045,0.48)
+ steering_style.border_color = Color(0.75,0.8,0.82,0.55)
+ steering_style.set_border_width_all(2)
+ steering_style.set_corner_radius_all(54)
+ steering_panel.add_theme_stylebox_override("panel",steering_style)
+ root.add_child(steering_panel)
+ var steering_row := HBoxContainer.new()
+ steering_row.alignment = BoxContainer.ALIGNMENT_CENTER
+ steering_row.add_theme_constant_override("separation",10)
+ steering_panel.add_child(steering_row)
+ _add_hold_button(steering_row,"◀","steer_left")
+ _add_hold_button(steering_row,"▶","steer_right")
+ # Pedals on the lower-right; buttons remain held while touched.
+ var pedals := VBoxContainer.new()
+ pedals.position = Vector2(screen_size.x-126,screen_size.y-160)
+ pedals.add_theme_constant_override("separation",8)
+ root.add_child(pedals)
+ _add_hold_button(pedals,"گاز","accelerate")
+ _add_hold_button(pedals,"ترمز","brake")
+ var utility_row := HBoxContainer.new()
+ utility_row.position = Vector2(screen_size.x-254,screen_size.y-76)
+ utility_row.add_theme_constant_override("separation",6)
+ root.add_child(utility_row)
+ var nitro_button := _make_hud_button("نیترو",Vector2(76,48))
+ nitro_button.button_down.connect(func(): car.call("set_nitro_active",true))
+ nitro_button.button_up.connect(func(): car.call("set_nitro_active",false))
+ utility_row.add_child(nitro_button)
+ var down_button := _make_hud_button("− دنده",Vector2(76,48))
  down_button.pressed.connect(_shift_down)
- transmission_controls.add_child(down_button)
- var up_button := Button.new()
- up_button.text = "دنده +"
- up_button.custom_minimum_size = Vector2(92,52)
+ utility_row.add_child(down_button)
+ var up_button := _make_hud_button("+ دنده",Vector2(76,48))
  up_button.pressed.connect(_shift_up)
- transmission_controls.add_child(up_button)
- var nitro_button := Button.new()
- nitro_button.text = "نیترو"
- nitro_button.custom_minimum_size = Vector2(92,52)
- nitro_button.button_down.connect(func(): car.call("set_nitro_active", true))
- nitro_button.button_up.connect(func(): car.call("set_nitro_active", false))
- transmission_controls.add_child(nitro_button)
- var controls := HBoxContainer.new()
- controls.position = Vector2(18, maxf(18.0,screen_size.y-96.0))
- hud.add_child(controls)
- _add_hold_button(controls,"◀","steer_left")
- _add_hold_button(controls,"ترمز","brake")
- _add_hold_button(controls,"گاز","accelerate")
- _add_hold_button(controls,"▶","steer_right")
- _add_hold_button(controls,"دستی","handbrake")
- var camera_button := Button.new()
- camera_button.text = "دوربین"
- camera_button.position = Vector2(maxf(18.0,screen_size.x-140.0), maxf(18.0,screen_size.y-240.0))
- camera_button.pressed.connect(_next_camera)
- hud.add_child(camera_button)
- var camera_tuning := HBoxContainer.new()
- camera_tuning.position = Vector2(maxf(18.0,screen_size.x-300.0), maxf(18.0,screen_size.y-150.0))
- hud.add_child(camera_tuning)
- for spec in [["فاصله −",-0.1],["فاصله +",0.1],["زاویه −",-0.1],["زاویه +",0.1]]:
-  var adjust_button := Button.new()
-  adjust_button.text = spec[0]
-  adjust_button.custom_minimum_size = Vector2(68,42)
-  if str(spec[0]).begins_with("فاصله"):
-   adjust_button.pressed.connect(_adjust_camera_distance.bind(float(spec[1])))
-  else:
-   adjust_button.pressed.connect(_adjust_camera_height.bind(float(spec[1])))
-  camera_tuning.add_child(adjust_button)
- mission_label = Label.new()
- mission_label.text = ("مأموریت: %.0f / ۲۰۰۰ متر" % distance_mission_progress) if distance_mission_active else "مأموریت: غیرفعال"
- mission_label.position = Vector2(18, 204)
- hud.add_child(mission_label)
- var reward := Button.new()
- reward.text = "مأموریت ۲ کیلومتر"
- reward.position = Vector2(maxf(18.0,screen_size.x-260.0),18)
- reward.pressed.connect(_start_distance_mission)
- hud.add_child(reward)
- var dealer := Button.new()
- dealer.text = "نمایشگاه"
- dealer.position = Vector2(maxf(18.0,screen_size.x-260.0),62)
- dealer.pressed.connect(_open_dealership)
- hud.add_child(dealer)
- var garage := Button.new()
- garage.text = "گاراژ و تیونینگ"
- garage.position = Vector2(maxf(18.0,screen_size.x-140.0),18)
- garage.pressed.connect(_open_garage)
- hud.add_child(garage)
- var weather := Button.new()
- weather.text = "آب‌وهوا"
- weather.position = Vector2(maxf(18.0,screen_size.x-140.0),62)
- weather.pressed.connect(_next_weather)
- hud.add_child(weather)
- var mode := Button.new()
- mode.text = "حالت رانندگی"
- mode.position = Vector2(maxf(18.0,screen_size.x-260.0),106)
- 
- mode.pressed.connect(_next_driving_mode)
- hud.add_child(mode)
- var menu_button := Button.new()
- menu_button.text = "منو"
- menu_button.position = Vector2(maxf(18.0,screen_size.x-140.0),106)
- menu_button.pressed.connect(_show_main_menu)
- hud.add_child(menu_button)
- var pause_button := Button.new()
- pause_button.text = "توقف"
- pause_button.position = Vector2(maxf(18.0,screen_size.x-140.0),150)
+ utility_row.add_child(up_button)
+ # Minimal upper-right controls keep the road view unobstructed.
+ var top_right := HBoxContainer.new()
+ top_right.position = Vector2(screen_size.x-132,18)
+ top_right.add_theme_constant_override("separation",8)
+ root.add_child(top_right)
+ var pause_button := _make_hud_button("Ⅱ",Vector2(54,48))
  pause_button.pressed.connect(_toggle_pause_overlay)
- hud.add_child(pause_button)
-
+ top_right.add_child(pause_button)
+ var camera_button := _make_hud_button("◉",Vector2(54,48))
+ camera_button.pressed.connect(_next_camera)
+ top_right.add_child(camera_button)
+ var secondary := HBoxContainer.new()
+ secondary.position = Vector2(screen_size.x-260,76)
+ secondary.add_theme_constant_override("separation",6)
+ root.add_child(secondary)
+ var menu_button := _make_hud_button("منو",Vector2(78,38))
+ menu_button.pressed.connect(_show_main_menu)
+ secondary.add_child(menu_button)
+ var garage_button := _make_hud_button("گاراژ",Vector2(78,38))
+ garage_button.pressed.connect(_open_garage)
+ secondary.add_child(garage_button)
+ var weather_button := _make_hud_button("هوا",Vector2(78,38))
+ weather_button.pressed.connect(_next_weather)
+ secondary.add_child(weather_button)
+ var mission_button := _make_hud_button("مأموریت",Vector2(82,38))
+ mission_button.pressed.connect(_start_distance_mission)
+ secondary.add_child(mission_button)
+func _make_hud_button(caption: String, button_size: Vector2) -> Button:
+ var button := Button.new()
+ button.text = caption
+ button.custom_minimum_size = button_size
+ button.add_theme_font_size_override("font_size",16)
+ var normal := StyleBoxFlat.new()
+ normal.bg_color = Color(0.035,0.055,0.07,0.72)
+ normal.border_color = Color(0.76,0.81,0.83,0.72)
+ normal.set_border_width_all(1)
+ normal.set_corner_radius_all(12)
+ button.add_theme_stylebox_override("normal",normal)
+ var pressed := normal.duplicate() as StyleBoxFlat
+ pressed.bg_color = Color(0.25,0.29,0.31,0.92)
+ button.add_theme_stylebox_override("pressed",pressed)
+ button.add_theme_stylebox_override("hover",pressed)
+ return button
 func _set_vehicle_glass_wet(enabled: bool, intensity: float = 1.0) -> void:
  if not is_instance_valid(car) or not car.has_meta("peykan_glass_material"):
   return
@@ -817,11 +998,7 @@ func _open_settings() -> void:
  win.popup_centered()
 
 func _add_hold_button(parent: Node, caption: String, action: String) -> void:
- var button := Button.new()
- button.text = caption
- var viewport_width := get_viewport().get_visible_rect().size.x
- var button_width := clampf(viewport_width * 0.17,56.0,105.0)
- button.custom_minimum_size = Vector2(button_width,clampf(button_width * 0.68,42.0,72.0))
+ var button := _make_hud_button(caption,Vector2(72,58))
  button.button_down.connect(func(): Input.action_press(action))
  button.button_up.connect(func(): Input.action_release(action))
  parent.add_child(button)

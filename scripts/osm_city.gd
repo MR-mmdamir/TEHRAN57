@@ -17,7 +17,7 @@ const CACHE_PATH := "user://tehran57_bazaar_osm_cache_v2.json"
 const OVERPASS_URL := "https://overpass-api.de/api/interpreter?data="
 
 var request_node: HTTPRequest
-var road_material: StandardMaterial3D
+var road_material: ShaderMaterial
 var building_materials: Array[Material] = []
 var target: Node3D
 var chunk_records: Dictionary = {}
@@ -29,18 +29,63 @@ var total_buildings := 0
 var using_offline_fallback := false
 
 func _ready() -> void:
- road_material = StandardMaterial3D.new()
- road_material.albedo_color = Color(0.105, 0.115, 0.12)
- road_material.roughness = 0.96
- var road_noise := NoiseTexture2D.new()
- var road_noise_source := FastNoiseLite.new()
- road_noise_source.frequency = 0.035
- road_noise_source.fractal_octaves = 3
- road_noise.noise = road_noise_source
- road_noise.width = 256
- road_noise.height = 256
- road_noise.seamless = true
- road_material.roughness_texture = road_noise
+ # Fine aggregate texture for asphalt colour and a separate low-frequency
+ # roughness map that defines irregular puddle basins.
+ var road_albedo_noise := NoiseTexture2D.new()
+ var albedo_source := FastNoiseLite.new()
+ albedo_source.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+ albedo_source.frequency = 0.075
+ albedo_source.fractal_type = FastNoiseLite.FRACTAL_FBM
+ albedo_source.fractal_octaves = 4
+ albedo_source.fractal_gain = 0.58
+ road_albedo_noise.noise = albedo_source
+ road_albedo_noise.width = 512
+ road_albedo_noise.height = 512
+ road_albedo_noise.seamless = true
+
+ var puddle_roughness_map := NoiseTexture2D.new()
+ var puddle_source := FastNoiseLite.new()
+ puddle_source.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+ puddle_source.frequency = 0.018
+ puddle_source.fractal_type = FastNoiseLite.FRACTAL_FBM
+ puddle_source.fractal_octaves = 3
+ puddle_source.fractal_lacunarity = 2.0
+ puddle_source.fractal_gain = 0.62
+ puddle_roughness_map.noise = puddle_source
+ puddle_roughness_map.width = 512
+ puddle_roughness_map.height = 512
+ puddle_roughness_map.seamless = true
+
+ var road_shader := Shader.new()
+ road_shader.code = """
+shader_type spatial;
+render_mode diffuse_burley, specular_schlick_ggx;
+uniform sampler2D asphalt_albedo_map : source_color, repeat_enable;
+uniform sampler2D puddle_roughness_map : repeat_enable;
+uniform float wetness : hint_range(0.0, 1.0) = 0.0;
+uniform vec4 asphalt_tint : source_color = vec4(0.52, 0.54, 0.56, 1.0);
+void fragment() {
+ vec2 uv = UV * vec2(5.5);
+ float grain = texture(asphalt_albedo_map, uv).r;
+ float puddle_field = texture(puddle_roughness_map, UV * vec2(1.7)).r;
+ // Low values in the roughness map become smooth puddles; the rest stays
+ // visibly rough and granular, with a soft irregular boundary.
+ float dry_mask = smoothstep(0.39, 0.57, puddle_field);
+ float puddle_roughness = mix(0.075, 0.92, dry_mask);
+ float final_roughness = mix(0.96, puddle_roughness, wetness);
+ float grain_variation = mix(0.88, 1.12, grain);
+ ALBEDO = asphalt_tint.rgb * grain_variation * mix(1.0, 0.78, wetness * (1.0 - dry_mask));
+ ROUGHNESS = final_roughness;
+ METALLIC = wetness * (1.0 - dry_mask) * 0.12;
+ SPECULAR = mix(0.35, 0.85, wetness * (1.0 - dry_mask));
+}
+"""
+ road_material = ShaderMaterial.new()
+ road_material.shader = road_shader
+ road_material.set_shader_parameter("asphalt_albedo_map",road_albedo_noise)
+ road_material.set_shader_parameter("puddle_roughness_map",puddle_roughness_map)
+ road_material.set_shader_parameter("wetness",0.0)
+ road_material.set_shader_parameter("asphalt_tint",Color(0.52,0.54,0.56,1.0))
  var facade_shader := Shader.new()
  facade_shader.code = """
 shader_type spatial;
@@ -292,9 +337,5 @@ func _spawn_chunk(key: Vector2i) -> void:
 func set_wetness(enabled: bool, intensity: float = 1.0) -> void:
  if road_material == null:
   return
- if enabled:
-  road_material.roughness = lerpf(0.96, 0.24, clampf(intensity, 0.0, 1.0))
-  road_material.metallic = lerpf(0.0, 0.16, clampf(intensity, 0.0, 1.0))
- else:
-  road_material.roughness = 0.96
-  road_material.metallic = 0.0
+ var wetness_amount := clampf(intensity,0.0,1.0) if enabled else 0.0
+ road_material.set_shader_parameter("wetness",wetness_amount)

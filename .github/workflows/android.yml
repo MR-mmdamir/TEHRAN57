@@ -1,9 +1,9 @@
 name: Android APK build and release
 on:
   push:
-    branches: [main, feature/v0.4.0-simulator-style]
+    branches: [main, feature/v0.4.0-simulator-style, feature/driving-hud-reference, feature/high-poly-blue-peykan, feature/procedural-road-terrain-noise]
   pull_request:
-    branches: [main]
+    branches: [main, feature/v0.4.0-simulator-style]
   workflow_dispatch:
 permissions:
   contents: write

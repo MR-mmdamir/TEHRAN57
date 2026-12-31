@@ -9,6 +9,14 @@ static func _material(color: Color, roughness: float = 0.55, metallic: float = 0
  material.metallic = metallic
  return material
 
+static func _paint_material(color: Color) -> StandardMaterial3D:
+ # Base automotive finish plus a distinct glossy clear-coat dielectric layer.
+ var material := _material(color,0.30,0.12)
+ material.clearcoat_enabled = true
+ material.clearcoat = 0.9
+ material.clearcoat_roughness = 0.10
+ return material
+
 static func _box(parent: Node3D, size: Vector3, position: Vector3, material: Material, rotation: Vector3 = Vector3.ZERO) -> MeshInstance3D:
  var mesh := BoxMesh.new()
  mesh.size = size
@@ -34,53 +42,89 @@ static func _cylinder(parent: Node3D, radius: float, height: float, position: Ve
  return instance
 
 static func _build_body_shell(parent: Node3D, paint: Color) -> MeshInstance3D:
- var sections := [
-  Vector3(0.82,0.43,0.92),
-  Vector3(0.90,0.43,1.00),
-  Vector3(0.92,0.43,1.04),
-  Vector3(0.92,0.43,1.08),
-  Vector3(0.91,0.43,1.04),
-  Vector3(0.89,0.43,1.00),
-  Vector3(0.82,0.43,0.92)
+ # Dense, smoothly interpolated longitudinal stations create a rounded 1970s sedan shell.
+ var stations: Array[Vector2] = [
+  Vector2(-2.20,0.70), Vector2(-2.08,0.82), Vector2(-1.82,0.89),
+  Vector2(-1.35,0.92), Vector2(-0.80,0.93), Vector2(-0.25,0.92),
+  Vector2(0.35,0.92), Vector2(0.95,0.91), Vector2(1.48,0.89),
+  Vector2(1.88,0.84), Vector2(2.12,0.76), Vector2(2.20,0.67)
  ]
- var z_positions := [-2.18,-1.82,-0.92,0.05,0.95,1.82,2.18]
  var st := SurfaceTool.new()
  st.begin(Mesh.PRIMITIVE_TRIANGLES)
- for section_index in range(sections.size()-1):
-  var a_section: Vector3 = sections[section_index]
-  var b_section: Vector3 = sections[section_index+1]
-  var za: float = z_positions[section_index]
-  var zb: float = z_positions[section_index+1]
-  var ring_a := _body_ring(a_section.x,a_section.y,a_section.z,za)
-  var ring_b := _body_ring(b_section.x,b_section.y,b_section.z,zb)
-  for point_index in range(8):
-   var next_index := (point_index+1)%8
-   st.add_vertex(ring_a[point_index])
-   st.add_vertex(ring_a[next_index])
-   st.add_vertex(ring_b[point_index])
-   st.add_vertex(ring_a[next_index])
-   st.add_vertex(ring_b[next_index])
-   st.add_vertex(ring_b[point_index])
+ var longitudinal_steps := 8
+ var ring_segments := 32
+ var total_steps := (stations.size()-1)*longitudinal_steps
+ for step in range(total_steps):
+  var station_index := int(step/longitudinal_steps)
+  var t := float(step%longitudinal_steps)/float(longitudinal_steps)
+  var p0: Vector2 = stations[maxi(station_index-1,0)]
+  var p1: Vector2 = stations[station_index]
+  var p2: Vector2 = stations[station_index+1]
+  var p3: Vector2 = stations[mini(station_index+2,stations.size()-1)]
+  var z_a := _catmull(p0.x,p1.x,p2.x,p3.x,t)
+  var w_a := _catmull(p0.y,p1.y,p2.y,p3.y,t)
+  var z_b := _catmull(p0.x,p1.x,p2.x,p3.x,t+1.0/float(longitudinal_steps))
+  var w_b := _catmull(p0.y,p1.y,p2.y,p3.y,t+1.0/float(longitudinal_steps))
+  for ring_index in range(ring_segments):
+   var a0 := TAU*float(ring_index)/float(ring_segments)
+   var a1 := TAU*float(ring_index+1)/float(ring_segments)
+   var va0 := _body_ring_point(w_a,z_a,a0)
+   var va1 := _body_ring_point(w_a,z_a,a1)
+   var vb0 := _body_ring_point(w_b,z_b,a0)
+   var vb1 := _body_ring_point(w_b,z_b,a1)
+   st.add_vertex(va0)
+   st.add_vertex(va1)
+   st.add_vertex(vb0)
+   st.add_vertex(va1)
+   st.add_vertex(vb1)
+   st.add_vertex(vb0)
  st.generate_normals()
  var mesh := st.commit()
  var body := MeshInstance3D.new()
- body.name = "PeykanBodyShell"
+ body.name = "HighPolyBluePeykanBody"
  body.mesh = mesh
- body.material_override = _material(paint,0.32,0.08)
+ body.material_override = _paint_material(paint)
  parent.add_child(body)
  return body
 
-static func _body_ring(width: float, bottom: float, top: float, z: float) -> Array[Vector3]:
- return [
-  Vector3(-width*0.78,bottom,z),
-  Vector3(width*0.78,bottom,z),
-  Vector3(width,bottom+0.11,z),
-  Vector3(width,top-0.12,z),
-  Vector3(width*0.82,top,z),
-  Vector3(-width*0.82,top,z),
-  Vector3(-width,top-0.12,z),
-  Vector3(-width,bottom+0.11,z)
- ]
+static func _catmull(a: float,b: float,c: float,d: float,t: float) -> float:
+ var t2 := t*t
+ var t3 := t2*t
+ return 0.5*((2.0*b)+(-a+c)*t+(2.0*a-5.0*b+4.0*c-d)*t2+(-a+3.0*b-3.0*c+d)*t3)
+
+static func _body_ring_point(width: float,z: float,angle: float) -> Vector3:
+ # Superellipse cross-section: flatter floor and roof, softly rounded shoulders.
+ var cs := cos(angle)
+ var sn := sin(angle)
+ var sx := signf(cs)*pow(absf(cs),0.62)
+ var sy := signf(sn)*pow(absf(sn),0.62)
+ return Vector3(width*sx,0.735+0.285*sy,z)
+
+static func _build_roof(parent: Node3D, material: Material) -> void:
+ var st := SurfaceTool.new()
+ st.begin(Mesh.PRIMITIVE_TRIANGLES)
+ var stations := 16
+ var around := 24
+ for i in range(stations):
+  var z0 := -0.98+1.96*float(i)/float(stations)
+  var z1 := -0.98+1.96*float(i+1)/float(stations)
+  var end0 := minf(1.0,minf(0.25+float(i)/3.0,float(stations-i)/3.0))
+  var end1 := minf(1.0,minf(0.25+float(i+1)/3.0,float(stations-i-1)/3.0))
+  for j in range(around):
+   var a0 := TAU*float(j)/float(around)
+   var a1 := TAU*float(j+1)/float(around)
+   var p00 := Vector3(0.77*end0*signf(cos(a0))*pow(absf(cos(a0)),0.7),1.62+0.075*signf(sin(a0))*pow(absf(sin(a0)),0.7),z0)
+   var p01 := Vector3(0.77*end0*signf(cos(a1))*pow(absf(cos(a1)),0.7),1.62+0.075*signf(sin(a1))*pow(absf(sin(a1)),0.7),z0)
+   var p10 := Vector3(0.77*end1*signf(cos(a0))*pow(absf(cos(a0)),0.7),1.62+0.075*signf(sin(a0))*pow(absf(sin(a0)),0.7),z1)
+   var p11 := Vector3(0.77*end1*signf(cos(a1))*pow(absf(cos(a1)),0.7),1.62+0.075*signf(sin(a1))*pow(absf(sin(a1)),0.7),z1)
+   st.add_vertex(p00); st.add_vertex(p01); st.add_vertex(p10)
+   st.add_vertex(p01); st.add_vertex(p11); st.add_vertex(p10)
+ st.generate_normals()
+ var roof := MeshInstance3D.new()
+ roof.name = "RoundedPeykanRoof"
+ roof.mesh = st.commit()
+ roof.material_override = material
+ parent.add_child(roof)
 
 static func build(parent: Node3D, paint: Color) -> MeshInstance3D:
  var chrome := _material(Color(0.72,0.75,0.76),0.22,0.82)
@@ -92,11 +136,25 @@ static func build(parent: Node3D, paint: Color) -> MeshInstance3D:
  var lamp := _material(Color(0.95,0.88,0.68),0.2)
  var red := _material(Color(0.62,0.035,0.025),0.3)
  var body := _build_body_shell(parent,paint)
- # Hood and trunk panel creases follow the tapered body profile.
- _box(parent,Vector3(1.66,0.035,1.20),Vector3(0,0.985,-1.32),body.material_override)
- _box(parent,Vector3(1.62,0.035,0.82),Vector3(0,0.985,1.60),body.material_override)
+ # Rounded wheel-arch lips add definition around each wheel opening.
+ var arch_material := _paint_material(paint.lightened(0.10))
+ for side in [-1.0,1.0]:
+  for wheel_z in [-1.35,1.35]:
+   var arch := TorusMesh.new()
+   arch.inner_radius = 0.335
+   arch.outer_radius = 0.395
+   arch.rings = 32
+   arch.ring_segments = 12
+   var arch_instance := MeshInstance3D.new()
+   arch_instance.name = "PeykanWheelArch"
+   arch_instance.mesh = arch
+   arch_instance.position = Vector3(side*0.89,0.66,wheel_z)
+   arch_instance.rotation_degrees.y = 90
+   arch_instance.material_override = arch_material
+   parent.add_child(arch_instance)
+ # Hood and trunk are integrated into the high-poly continuous shell.
  # Cabin roof and pillars; individual glass panes make the cabin readable.
- _box(parent,Vector3(1.58,0.12,1.92),Vector3(0,1.62,0.05),body.material_override)
+ _build_roof(parent,body.material_override)
  _box(parent,Vector3(1.54,0.48,0.10),Vector3(0,1.35,-0.91),glass,Vector3(-10,0,0))
  _box(parent,Vector3(1.50,0.43,0.10),Vector3(0,1.35,1.00),glass,Vector3(10,0,0))
  for x in [-0.77,0.77]:
