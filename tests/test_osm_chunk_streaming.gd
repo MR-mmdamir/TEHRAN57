@@ -31,6 +31,15 @@ func _run_test() -> void:
   push_error("Expected 2 nearby chunks (road and building), got %d" % city.loaded_chunks.size())
   quit(1)
   return
+ var building_collisions := 0
+ for chunk_node in city.loaded_chunks.values():
+  for child in chunk_node.get_children():
+   if child is StaticBody3D:
+    building_collisions += 1
+ if building_collisions < 1:
+  push_error("Streamed buildings must include collision bodies")
+  quit(1)
+  return
  target.position = Vector3(700,0,0)
  city._process(0.5)
  if not city.loaded_chunks.is_empty():
