@@ -17,7 +17,7 @@ const CACHE_PATH := "user://tehran57_bazaar_osm_cache_v2.json"
 const OVERPASS_URL := "https://overpass-api.de/api/interpreter?data="
 
 var request_node: HTTPRequest
-var road_material: StandardMaterial3D
+var road_material: ShaderMaterial
 var building_materials: Array[Material] = []
 var target: Node3D
 var chunk_records: Dictionary = {}
