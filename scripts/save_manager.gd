@@ -29,6 +29,7 @@ static func _default_data() -> Dictionary:
   "mission_completed_count": 0,
   "mission_active": false,
   "mission_progress_m": 0.0,
+  "mission_elapsed_s": 0.0,
   "collision_free_run_id": 0,
   "collision_free_distance_m": 0.0,
   "collision_free_milestones": 0
