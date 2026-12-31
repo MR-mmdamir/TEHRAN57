@@ -7,7 +7,7 @@ func _run() -> void:
  var game: Variant = load("res://scenes/main.tscn").instantiate()
  root.add_child(game)
  await process_frame
- await physics_frame
+ await process_frame
  assert(is_instance_valid(game.car), "Vehicle must be created at startup")
  assert(game.car.collision_layer == 2 and game.car.collision_mask == 1, "Vehicle must collide with world surfaces only")
  assert(game.car.global_position.y > 0.3, "Vehicle must spawn above the road")
@@ -27,23 +27,23 @@ func _run() -> void:
 
  Input.action_press("accelerate")
  for i in range(90):
-  await physics_frame
+  await process_frame
  Input.action_release("accelerate")
  Input.action_press("brake")
  for i in range(30):
-  await physics_frame
+  await process_frame
  Input.action_release("brake")
  game.car.call("shift_down")
  game.car.call("shift_down")
  Input.action_press("accelerate")
  Input.action_press("steer_left")
  for i in range(60):
-  await physics_frame
+  await process_frame
  Input.action_release("accelerate")
  Input.action_release("steer_left")
  game.car.call("shift_up")
  for i in range(30):
-  await physics_frame
+  await process_frame
  assert(game.car.global_position.y > -0.5, "Vehicle must not fall through the test road or ground")
  assert(game.car.global_position.y < 8.0, "Vehicle must not be launched upward by collision instability")
  assert(game.car.global_position.length() < 150.0, "Vehicle must remain in the playable test area")
