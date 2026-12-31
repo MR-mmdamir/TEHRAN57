@@ -53,7 +53,13 @@ static func _geo(center_lat: float,center_lon: float,p: Vector2) -> Dictionary:
  return {"lat":lat,"lon":lon}
 
 static func _road(id: int,lat: float,lon: float,a: Vector2,b: Vector2,width: float,kind: String) -> Dictionary:
- return {"type":"way","id":id,"tags":{"highway":kind,"width":str(width)},"geometry":[_geo(lat,lon,a),_geo(lat,lon,b)]}
+ var distance := a.distance_to(b)
+ var steps := maxi(1,ceili(distance/120.0))
+ var geometry: Array = []
+ for i in range(steps+1):
+  var point := a.lerp(b,float(i)/float(steps))
+  geometry.append(_geo(lat,lon,point))
+ return {"type":"way","id":id,"tags":{"highway":kind,"width":str(width)},"geometry":geometry}
 
 static func _building(id: int,lat: float,lon: float,pos: Vector2,size: Vector2,levels: int) -> Dictionary:
  var a := _geo(lat,lon,pos)
