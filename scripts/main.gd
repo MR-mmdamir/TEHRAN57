@@ -207,8 +207,9 @@ func _build_hud() -> void:
  status_label = Label.new()
  status_label.text = "حالت رانندگی: آرکید | دوربین: CHASE"
  column.add_child(status_label)
+ var screen_size := get_viewport().get_visible_rect().size
  var controls := HBoxContainer.new()
- controls.position = Vector2(18,570)
+ controls.position = Vector2(18, maxf(18.0,screen_size.y-96.0))
  hud.add_child(controls)
  _add_hold_button(controls,"◀","steer_left")
  _add_hold_button(controls,"ترمز","brake")
@@ -217,32 +218,32 @@ func _build_hud() -> void:
  _add_hold_button(controls,"دستی","handbrake")
  var camera_button := Button.new()
  camera_button.text = "دوربین"
- camera_button.position = Vector2(1080,590)
+ camera_button.position = Vector2(maxf(18.0,screen_size.x-140.0), maxf(18.0,screen_size.y-96.0))
  camera_button.pressed.connect(_next_camera)
  hud.add_child(camera_button)
  var reward := Button.new()
  reward.text = "پاداش آزمایشی +100"
- reward.position = Vector2(920,18)
+ reward.position = Vector2(maxf(18.0,screen_size.x-260.0),18)
  reward.pressed.connect(_earn_reward)
  hud.add_child(reward)
  var dealer := Button.new()
  dealer.text = "نمایشگاه"
- dealer.position = Vector2(920,62)
+ dealer.position = Vector2(maxf(18.0,screen_size.x-260.0),62)
  dealer.pressed.connect(_open_dealership)
  hud.add_child(dealer)
  var garage := Button.new()
  garage.text = "گاراژ و تیونینگ"
- garage.position = Vector2(1080,18)
+ garage.position = Vector2(maxf(18.0,screen_size.x-140.0),18)
  garage.pressed.connect(_open_garage)
  hud.add_child(garage)
  var weather := Button.new()
  weather.text = "آب‌وهوا"
- weather.position = Vector2(1080,62)
+ weather.position = Vector2(maxf(18.0,screen_size.x-140.0),62)
  weather.pressed.connect(_next_weather)
  hud.add_child(weather)
  var mode := Button.new()
  mode.text = "حالت رانندگی"
- mode.position = Vector2(920,106)
+ mode.position = Vector2(maxf(18.0,screen_size.x-260.0),106)
  mode.pressed.connect(_next_driving_mode)
  hud.add_child(mode)
 func _add_hold_button(parent: Node, caption: String, action: String) -> void:
