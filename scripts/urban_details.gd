@@ -14,11 +14,12 @@ static func build_roadside(parent: Node3D, center: Vector3, delta: Vector3, road
   return
  var side_axis := Vector3(cos(road_rotation),0.0,-sin(road_rotation))
  var sidewalk_length := maxf(4.0,length-0.8)
- for side in [-1.0,1.0]:
+ for side_index in range(2):
+  var side := -1.0 if side_index == 0 else 1.0
   var sidewalk_center: Vector3 = center + side_axis * side * (road_width*0.5+0.92)
-  _add_box(parent,Vector3(1.72,0.14,sidewalk_length),sidewalk_center+Vector3.UP*0.02,_mat(SIDEWALK_MATERIAL,0.94),true,"Sidewalk")
+  _add_box(parent,Vector3(1.72,0.14,sidewalk_length),sidewalk_center+Vector3.UP*0.02,_mat(SIDEWALK_MATERIAL,0.94),true,"Sidewalk_%d" % side_index)
   var curb_center: Vector3 = center + side_axis * side * (road_width*0.5+0.10)
-  _add_box(parent,Vector3(0.22,0.24,sidewalk_length),curb_center+Vector3.UP*0.10,_mat(CURB_MATERIAL,0.82),true,"Curb")
+  _add_box(parent,Vector3(0.22,0.24,sidewalk_length),curb_center+Vector3.UP*0.10,_mat(CURB_MATERIAL,0.82),true,"Curb_%d" % side_index)
  var stable_seed := int(abs(center.x*17.0+center.z*31.0)) + int(length*13.0)
  var rng := RandomNumberGenerator.new()
  rng.seed = maxi(1,stable_seed)
