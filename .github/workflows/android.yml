@@ -1,7 +1,7 @@
 name: Android APK build and release
 on:
   push:
-    branches: [main]
+    branches: [main, feature/v0.3.0-beta]
   workflow_dispatch:
 permissions:
   contents: write
@@ -187,11 +187,11 @@ jobs:
           retention-days: 90
 
       - name: انتشار نسخه آزمایشی در GitHub Releases
-        if: success() && github.event_name == 'push'
+        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/feature/v0.3.0-beta'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.2.0-beta
-          name: TEHRAN 57 v0.2.0-beta
+          tag_name: v0.3.0-beta
+          name: TEHRAN 57 v0.3.0-beta
           prerelease: true
           generate_release_notes: true
           files: |
