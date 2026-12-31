@@ -363,11 +363,11 @@ func _open_garage() -> void:
  paint.pressed.connect(func():
   var palette := [Color(0.72,0.69,0.56),Color(0.12,0.24,0.52),Color(0.65,0.18,0.12),Color(0.12,0.12,0.13),Color(0.78,0.78,0.73)]
   var current := Economy.selected_color(save_data)
-  var next := palette[(palette.find(current)+1)%palette.size()]
-  Economy.set_color(save_data,next)
+  var next_color: Color = palette[(palette.find(current) + 1) % palette.size()]
+  Economy.set_color(save_data,next_color)
   SaveScript.save_data(save_data)
   if is_instance_valid(car_body_mesh):
-   (car_body_mesh.material_override as StandardMaterial3D).albedo_color = next
+   (car_body_mesh.material_override as StandardMaterial3D).albedo_color = next_color
  )
  layout.add_child(paint)
  var info_label := Label.new()
