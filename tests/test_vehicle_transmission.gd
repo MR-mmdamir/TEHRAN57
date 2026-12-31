@@ -29,6 +29,6 @@ func _initialize() -> void:
  assert(is_equal_approx(vehicle.wet_grip_multiplier,0.72), "Wet weather must reduce grip")
  vehicle.set_wet_weather(0.0)
  assert(is_equal_approx(vehicle.wet_grip_multiplier,1.0), "Dry weather must restore grip")
- vehicle.free()
+ # The process exits immediately after assertions; no physics node is added to the scene.
  print("GEARBOX_NITRO_API_OK")
  quit(0)
