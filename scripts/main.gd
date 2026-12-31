@@ -1,6 +1,8 @@
 extends Node3D
 const VehicleScript = preload("res://scripts/vehicle_controller.gd")
 const SaveScript = preload("res://scripts/save_manager.gd")
+const Economy = preload("res://scripts/economy.gd")
+const OSMCity = preload("res://scripts/osm_city.gd")
 var car: CharacterBody3D
 var follow_camera: Camera3D
 var camera_modes := ["CHASE", "CLOSE", "FAR", "HOOD", "COCKPIT", "BUMPER", "CINEMATIC"]
@@ -10,10 +12,18 @@ var speed_label: Label
 var money_label: Label
 var status_label: Label
 var save_data: Dictionary
+var world_environment: WorldEnvironment
+var environment_resource: Environment
+var driving_modes := ["آرکید","واقعی","اسپرت","دریفت","آزاد"]
+var driving_mode_index := 0
+var weather_modes := ["آفتابی","ابری","بارانی","مه‌آلود","شب"]
+var weather_index := 0
+var car_body_mesh: MeshInstance3D
 func _ready() -> void:
  save_data = SaveScript.load_data()
  _build_environment()
  _build_city_block()
+ _load_osm_city()
  _build_car()
  _build_camera()
  _build_hud()
@@ -47,6 +57,8 @@ func _box(parent: Node3D, size: Vector3, pos: Vector3, material: Material, colli
 func _build_environment() -> void:
  var env := WorldEnvironment.new()
  var resource := Environment.new()
+ world_environment = env
+ environment_resource = resource
  resource.background_mode = Environment.BG_SKY
  resource.sky = Sky.new()
  resource.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -88,10 +100,10 @@ func _build_car() -> void:
  car_collision.shape = car_shape
  car_collision.position = Vector3(0, 0.85, 0)
  car.add_child(car_collision)
- var body_mat := _mat(Color(0.72, 0.69, 0.56), 0.28)
+ var body_mat := _mat(Economy.selected_color(save_data), 0.28)
  var glass_mat := _mat(Color(0.12, 0.2, 0.24), 0.12)
  var tire_mat := _mat(Color(0.025, 0.025, 0.028))
- _box(car, Vector3(2.0, 0.62, 4.1), Vector3(0, 0.65, 0), body_mat, false)
+ car_body_mesh = _box(car, Vector3(2.0, 0.62, 4.1), Vector3(0, 0.65, 0), body_mat, false)
  _box(car, Vector3(1.72, 0.72, 1.9), Vector3(0, 1.28, -0.12), body_mat, false)
  _box(car, Vector3(1.62, 0.55, 1.55), Vector3(0, 1.32, -0.13), glass_mat, false)
  for x in [-0.98, 0.98]:
@@ -157,6 +169,26 @@ func _build_hud() -> void:
  reward.position = Vector2(920,18)
  reward.pressed.connect(_earn_reward)
  hud.add_child(reward)
+ var dealer := Button.new()
+ dealer.text = "نمایشگاه"
+ dealer.position = Vector2(920,62)
+ dealer.pressed.connect(_open_dealership)
+ hud.add_child(dealer)
+ var garage := Button.new()
+ garage.text = "گاراژ و تیونینگ"
+ garage.position = Vector2(1080,18)
+ garage.pressed.connect(_open_garage)
+ hud.add_child(garage)
+ var weather := Button.new()
+ weather.text = "آب‌وهوا"
+ weather.position = Vector2(1080,62)
+ weather.pressed.connect(_next_weather)
+ hud.add_child(weather)
+ var mode := Button.new()
+ mode.text = "حالت رانندگی"
+ mode.position = Vector2(920,106)
+ mode.pressed.connect(_next_driving_mode)
+ hud.add_child(mode)
 func _add_hold_button(parent: Node, caption: String, action: String) -> void:
  var button := Button.new()
  button.text = caption
@@ -175,3 +207,134 @@ func _earn_reward() -> void:
 func _update_money() -> void:
  if is_instance_valid(money_label):
   money_label.text = "اعتبار آزمایشی: %d" % int(save_data.get("credits",0))
+
+func _load_osm_city() -> void:
+ var city := Node3D.new()
+ city.name = "OpenStreetMapTehran"
+ city.set_script(OSMCity)
+ add_child(city)
+ city.map_loaded.connect(func(roads: int, buildings: int):
+  status_label.text = "دادهٔ OSM تهران: %d قطعه خیابان، %d ساختمان" % [roads,buildings]
+ )
+ city.fetch_tehran()
+
+func _next_weather() -> void:
+ weather_index = (weather_index + 1) % weather_modes.size()
+ match weather_index:
+  0:
+   environment_resource.background_mode = Environment.BG_SKY
+   environment_resource.ambient_light_energy = 0.8
+   environment_resource.tonemap_exposure = 1.0
+  1:
+   environment_resource.ambient_light_energy = 0.55
+   environment_resource.tonemap_exposure = 0.9
+  2:
+   environment_resource.ambient_light_energy = 0.38
+   environment_resource.tonemap_exposure = 0.78
+  3:
+   environment_resource.background_mode = Environment.BG_COLOR
+   environment_resource.background_color = Color(0.55,0.58,0.6)
+   environment_resource.ambient_light_energy = 0.35
+  4:
+   environment_resource.background_mode = Environment.BG_COLOR
+   environment_resource.background_color = Color(0.025,0.035,0.07)
+   environment_resource.ambient_light_energy = 0.12
+ status_label.text = "آب‌وهوا: " + weather_modes[weather_index]
+
+func _next_driving_mode() -> void:
+ driving_mode_index = (driving_mode_index + 1) % driving_modes.size()
+ if is_instance_valid(car):
+  car.set("drive_mode",driving_modes[driving_mode_index])
+ status_label.text = "حالت رانندگی: " + driving_modes[driving_mode_index]
+
+func _open_dealership() -> void:
+ var win := Window.new()
+ win.title = "نمایشگاه خودرو"
+ win.size = Vector2i(430,360)
+ win.transient = true
+ win.exclusive = true
+ var layout := VBoxContainer.new()
+ layout.add_theme_constant_override("separation",10)
+ win.add_child(layout)
+ var heading := Label.new()
+ heading.text = "خودروی موردنظر را انتخاب یا خریداری کن"
+ layout.add_child(heading)
+ var choices := OptionButton.new()
+ var ids: Array = Economy.CATALOG.keys()
+ for id in ids:
+  var item: Dictionary = Economy.CATALOG[id]
+  choices.add_item("%s — %d اعتبار" % [item["name"],item["price"]])
+ choices.select(maxi(0,ids.find(str(save_data.get("selected_vehicle","peykan_1357")))))
+ layout.add_child(choices)
+ var info := Label.new()
+ info.text = "پیکان ۱۳۵۷ تنها خودروی رایگان است. برای خرید خودروهای دیگر اعتبار بازی لازم است."
+ info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+ layout.add_child(info)
+ var buy_button := Button.new()
+ buy_button.text = "خرید / انتخاب خودرو"
+ buy_button.pressed.connect(func():
+  var id: String = ids[choices.selected]
+  if Economy.buy(save_data,id):
+   SaveScript.save_data(save_data)
+   _update_money()
+   if is_instance_valid(car_body_mesh):
+    (car_body_mesh.material_override as StandardMaterial3D).albedo_color = Economy.selected_color(save_data)
+   info.text = "خودروی %s انتخاب شد." % Economy.CATALOG[id]["name"]
+  else:
+   info.text = "اعتبار کافی نیست."
+ )
+ layout.add_child(buy_button)
+ var close := Button.new()
+ close.text = "بستن"
+ close.pressed.connect(win.queue_free)
+ layout.add_child(close)
+ hud.add_child(win)
+ win.popup_centered()
+
+func _open_garage() -> void:
+ var win := Window.new()
+ win.title = "گاراژ و تیونینگ"
+ win.size = Vector2i(390,310)
+ win.transient = true
+ win.exclusive = true
+ var layout := VBoxContainer.new()
+ layout.add_theme_constant_override("separation",10)
+ win.add_child(layout)
+ var heading := Label.new()
+ heading.text = "تنظیمات خودرو"
+ layout.add_child(heading)
+ var paint := Button.new()
+ paint.text = "تغییر رنگ بدنه (رایگان)"
+ paint.pressed.connect(func():
+  var palette := [Color(0.72,0.69,0.56),Color(0.12,0.24,0.52),Color(0.65,0.18,0.12),Color(0.12,0.12,0.13),Color(0.78,0.78,0.73)]
+  var current := Economy.selected_color(save_data)
+  var next := palette[(palette.find(current)+1)%palette.size()]
+  Economy.set_color(save_data,next)
+  SaveScript.save_data(save_data)
+  if is_instance_valid(car_body_mesh):
+   (car_body_mesh.material_override as StandardMaterial3D).albedo_color = next
+ )
+ layout.add_child(paint)
+ var engine := Button.new()
+ engine.text = "ارتقای موتور — ۵۰۰ اعتبار"
+ engine.pressed.connect(func():
+  if Economy.upgrade(save_data,"engine",500):
+   SaveScript.save_data(save_data)
+   _update_money()
+   info_label.text = "ارتقای موتور ثبت شد."
+   if is_instance_valid(car):
+    car.set("acceleration",float(car.get("acceleration"))+1.5)
+  else:
+   info_label.text = "اعتبار کافی نیست."
+ )
+ layout.add_child(engine)
+ var info_label := Label.new()
+ info_label.text = "رنگ بدنه رایگان است؛ ارتقای موتور هزینه دارد."
+ info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+ layout.add_child(info_label)
+ var close := Button.new()
+ close.text = "بستن"
+ close.pressed.connect(win.queue_free)
+ layout.add_child(close)
+ hud.add_child(win)
+ win.popup_centered()
