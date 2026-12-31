@@ -34,6 +34,9 @@ var distance_mission_active := false
 var distance_mission_progress := 0.0
 var last_saved_distance_m := 0.0
 var mission_label: Label
+var main_menu_root: Control
+var menu_status_label: Label
+var day_phase := 0
 var sun_light: DirectionalLight3D
 var performance_telemetry: RefCounted
 func _ready() -> void:
@@ -48,6 +51,7 @@ func _ready() -> void:
  _load_osm_city()
  _build_camera()
  _build_hud()
+ _build_main_menu()
  _update_money()
  performance_telemetry = PerformanceTelemetry.new()
  performance_telemetry.begin_log()
@@ -346,7 +350,7 @@ func _build_hud() -> void:
    adjust_button.pressed.connect(_adjust_camera_height.bind(float(spec[1])))
   camera_tuning.add_child(adjust_button)
  mission_label = Label.new()
- mission_label.text = "مأموریت: غیرفعال"
+ mission_label.text = ("مأموریت: %.0f / ۲۰۰۰ متر" % distance_mission_progress) if distance_mission_active else "مأموریت: غیرفعال"
  mission_label.position = Vector2(18, 178)
  hud.add_child(mission_label)
  var reward := Button.new()
@@ -372,8 +376,155 @@ func _build_hud() -> void:
  var mode := Button.new()
  mode.text = "حالت رانندگی"
  mode.position = Vector2(maxf(18.0,screen_size.x-260.0),106)
+ 
  mode.pressed.connect(_next_driving_mode)
  hud.add_child(mode)
+ var menu_button := Button.new()
+ menu_button.text = "منو"
+ menu_button.position = Vector2(maxf(18.0,screen_size.x-140.0),106)
+ menu_button.pressed.connect(_show_main_menu)
+ hud.add_child(menu_button)
+
+func _build_main_menu() -> void:
+ main_menu_root = Control.new()
+ main_menu_root.name = "MainMenuOverlay"
+ main_menu_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+ main_menu_root.process_mode = Node.PROCESS_MODE_ALWAYS
+ hud.add_child(main_menu_root)
+ var dim := ColorRect.new()
+ dim.color = Color(0.018,0.028,0.045,0.94)
+ dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+ main_menu_root.add_child(dim)
+ var panel := PanelContainer.new()
+ panel.set_anchors_preset(Control.PRESET_CENTER)
+ panel.offset_left = -205
+ panel.offset_top = -315
+ panel.offset_right = 205
+ panel.offset_bottom = 315
+ panel.custom_minimum_size = Vector2(410,630)
+ var style := StyleBoxFlat.new()
+ style.bg_color = Color(0.055,0.075,0.095,0.98)
+ style.border_color = Color(0.72,0.57,0.30,1.0)
+ style.set_border_width_all(2)
+ style.set_corner_radius_all(16)
+ style.content_margin_left = 22
+ style.content_margin_right = 22
+ style.content_margin_top = 20
+ style.content_margin_bottom = 20
+ panel.add_theme_stylebox_override("panel",style)
+ main_menu_root.add_child(panel)
+ var layout := VBoxContainer.new()
+ layout.add_theme_constant_override("separation",7)
+ panel.add_child(layout)
+ var title := Label.new()
+ title.text = "TEHRAN 57"
+ title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+ title.add_theme_font_size_override("font_size",30)
+ title.add_theme_color_override("font_color",Color(0.92,0.78,0.49))
+ layout.add_child(title)
+ var subtitle := Label.new()
+ subtitle.text = "تهران، ۱۳۵۷  |  شبیه‌ساز رانندگی"
+ subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+ subtitle.add_theme_color_override("font_color",Color(0.78,0.82,0.84))
+ layout.add_child(subtitle)
+ menu_status_label = Label.new()
+ menu_status_label.text = "پول: %d" % int(save_data.get("credits",0))
+ menu_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+ layout.add_child(menu_status_label)
+ _add_menu_button(layout,"شروع بازی",_hide_main_menu)
+ _add_menu_button(layout,"ادامه بازی",_hide_main_menu)
+ _add_menu_button(layout,"انتخاب خودرو",_menu_open_dealership)
+ _add_menu_button(layout,"گاراژ",_menu_open_garage)
+ _add_menu_button(layout,"تیونینگ",_menu_open_garage)
+ _add_menu_button(layout,"فروشگاه خودرو",_menu_open_dealership)
+ _add_menu_button(layout,"تنظیمات",_open_settings)
+ _add_menu_button(layout,"انتخاب آب‌وهوا",_menu_cycle_weather)
+ _add_menu_button(layout,"تغییر ساعت روز",_cycle_time_of_day)
+ _add_menu_button(layout,"اطلاعات بازیکن",_show_player_info)
+ _add_menu_button(layout,"خروج",_exit_game)
+ get_tree().paused = true
+
+func _add_menu_button(parent: VBoxContainer, caption: String, callback: Callable) -> void:
+ var button := Button.new()
+ button.text = caption
+ button.custom_minimum_size = Vector2(0,40)
+ button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+ button.add_theme_font_size_override("font_size",17)
+ button.pressed.connect(callback)
+ parent.add_child(button)
+
+func _hide_main_menu() -> void:
+ if is_instance_valid(main_menu_root):
+  main_menu_root.visible = false
+ get_tree().paused = false
+
+func _show_main_menu() -> void:
+ if is_instance_valid(main_menu_root):
+  main_menu_root.visible = true
+  menu_status_label.text = "پول: %d" % int(save_data.get("credits",0))
+ get_tree().paused = true
+
+func _menu_open_dealership() -> void:
+ _hide_main_menu()
+ _open_dealership()
+
+func _menu_open_garage() -> void:
+ _hide_main_menu()
+ _open_garage()
+
+func _menu_cycle_weather() -> void:
+ _next_weather()
+ if is_instance_valid(menu_status_label):
+  menu_status_label.text = "آب‌وهوا: " + weather_modes[weather_index]
+
+func _cycle_time_of_day() -> void:
+ day_phase = (day_phase + 1) % 4
+ var rotations := [-24.0,-4.0,18.0,48.0]
+ var energies := [0.22,1.0,0.72,0.42]
+ sun_light.rotation_degrees.x = rotations[day_phase]
+ sun_light.light_energy = energies[day_phase]
+ environment_resource.ambient_light_energy = [0.24,0.85,0.58,0.34][day_phase]
+ if is_instance_valid(menu_status_label):
+  menu_status_label.text = ["شب","ظهر","غروب","طلوع"][day_phase]
+
+func _show_player_info() -> void:
+ var distance_km := float(save_data.get("total_distance_m",0.0)) / 1000.0
+ menu_status_label.text = "پول: %d | مسافت: %.1f km | مأموریت‌ها: %d" % [int(save_data.get("credits",0)),distance_km,int(save_data.get("mission_completed_count",0))]
+
+func _exit_game() -> void:
+ get_tree().paused = false
+ get_tree().quit()
+
+func _open_settings() -> void:
+ _hide_main_menu()
+ var win := Window.new()
+ win.title = "تنظیمات بازی"
+ win.size = Vector2i(420,300)
+ win.transient = true
+ var layout := VBoxContainer.new()
+ layout.add_theme_constant_override("separation",10)
+ win.add_child(layout)
+ var quality_label := Label.new()
+ quality_label.text = "کیفیت گرافیک"
+ layout.add_child(quality_label)
+ var quality := OptionButton.new()
+ quality.add_item("گرافیک پایین")
+ quality.add_item("گرافیک متوسط")
+ quality.add_item("گرافیک بالا")
+ quality.select(1)
+ quality.item_selected.connect(func(index: int):
+  sun_light.shadow_enabled = index >= 1
+  rain_particles.amount = 350 if index == 0 else (650 if index == 1 else 1100)
+  rain_splash_particles.amount = 80 if index == 0 else (160 if index == 1 else 300)
+ )
+ layout.add_child(quality)
+ var close := Button.new()
+ close.text = "بستن"
+ close.pressed.connect(win.queue_free)
+ layout.add_child(close)
+ hud.add_child(win)
+ win.popup_centered()
+
 func _add_hold_button(parent: Node, caption: String, action: String) -> void:
  var button := Button.new()
  button.text = caption
