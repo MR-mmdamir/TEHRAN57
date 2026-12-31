@@ -555,7 +555,7 @@ func _build_hud() -> void:
  hud.add_child(rpm_label)
  nitro_label = Label.new()
  nitro_label.text = "نیترو: 100%"
- nitro_label.position = Vector2(18, 150)
+ nitro_label.position = Vector2(18, 176)
  hud.add_child(nitro_label)
  var transmission_controls := HBoxContainer.new()
  transmission_controls.position = Vector2(18, maxf(18.0,screen_size.y-174.0))
@@ -603,7 +603,7 @@ func _build_hud() -> void:
   camera_tuning.add_child(adjust_button)
  mission_label = Label.new()
  mission_label.text = ("مأموریت: %.0f / ۲۰۰۰ متر" % distance_mission_progress) if distance_mission_active else "مأموریت: غیرفعال"
- mission_label.position = Vector2(18, 178)
+ mission_label.position = Vector2(18, 204)
  hud.add_child(mission_label)
  var reward := Button.new()
  reward.text = "مأموریت ۲ کیلومتر"
@@ -638,7 +638,7 @@ func _build_hud() -> void:
  hud.add_child(menu_button)
  var pause_button := Button.new()
  pause_button.text = "توقف"
- pause_button.position = Vector2(maxf(18.0,screen_size.x-140.0),106)
+ pause_button.position = Vector2(maxf(18.0,screen_size.x-140.0),150)
  pause_button.pressed.connect(_toggle_pause_overlay)
  hud.add_child(pause_button)
 
