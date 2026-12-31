@@ -14,9 +14,11 @@ func _run_test() -> void:
  root.add_child(city)
  await process_frame
  city.set_target(target)
+ var lat := city.center_lat
+ var lon := city.center_lon
  var elements := [
-  {"tags":{"highway":"residential"},"geometry":[{"lat":35.6892,"lon":51.3890},{"lat":35.6892,"lon":51.38902}]},
-  {"tags":{"building":"yes","building:levels":"2"},"geometry":[{"lat":35.6892,"lon":51.3890},{"lat":35.6892,"lon":51.38904},{"lat":35.68924,"lon":51.38904},{"lat":35.6892,"lon":51.3890}]}
+  {"tags":{"highway":"residential"},"geometry":[{"lat":lat,"lon":lon},{"lat":lat,"lon":lon+0.00002}]},
+  {"tags":{"building":"yes","building:levels":"2"},"geometry":[{"lat":lat+0.0018,"lon":lon+0.0018},{"lat":lat+0.0018,"lon":lon+0.00184},{"lat":lat+0.00184,"lon":lon+0.00184},{"lat":lat+0.0018,"lon":lon+0.0018}]}
  ]
  city._build_records({"elements":elements})
  if city.total_road_segments != 1:
