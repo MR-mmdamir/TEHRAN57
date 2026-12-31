@@ -166,34 +166,34 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p build
-          godot --headless --verbose --path . --export-debug "Android" build/TEHRAN57-debug.apk 2>&1 | tee build/export-debug.log
-          test -s build/TEHRAN57-debug.apk
-          file build/TEHRAN57-debug.apk
-          unzip -tq build/TEHRAN57-debug.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs build/TEHRAN57-debug.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging build/TEHRAN57-debug.apk | tee build/apk-badging.txt
+          godot --headless --verbose --path . --export-debug "Android" build/TEHRAN57-v0.3.1-debug.apk 2>&1 | tee build/export-debug.log
+          test -s build/TEHRAN57-v0.3.1-debug.apk
+          file build/TEHRAN57-v0.3.1-debug.apk
+          unzip -tq build/TEHRAN57-v0.3.1-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs build/TEHRAN57-v0.3.1-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging build/TEHRAN57-v0.3.1-debug.apk | tee build/apk-badging.txt
           grep -F "package: name='com.mr.tehran57'" build/apk-badging.txt
-          unzip -Z1 build/TEHRAN57-debug.apk | grep -E '^lib/arm64-v8a/.*\.so$'
+          unzip -Z1 build/TEHRAN57-v0.3.1-debug.apk | grep -E '^lib/arm64-v8a/.*\.so$'
           echo "APK validation completed."
 
       - name: ذخیره APK و گزارش اعتبارسنجی به‌عنوان Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: TEHRAN57-android-debug
+          name: TEHRAN57-v0.3.1-android-debug
           path: |
-            build/TEHRAN57-debug.apk
+            build/TEHRAN57-v0.3.1-debug.apk
             build/apk-badging.txt
           if-no-files-found: error
           retention-days: 90
 
       - name: انتشار نسخه آزمایشی در GitHub Releases
-        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[release-v0.3]')
+        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[release-v0.3.1]')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.3.0-beta
-          name: TEHRAN 57 v0.3.0-beta
+          tag_name: v0.3.1-beta
+          name: TEHRAN 57 v0.3.1
           prerelease: true
           generate_release_notes: true
           files: |
-            build/TEHRAN57-debug.apk
+            build/TEHRAN57-v0.3.1-debug.apk
             build/apk-badging.txt

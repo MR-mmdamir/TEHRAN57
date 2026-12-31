@@ -19,12 +19,14 @@ jobs:
         run: godot --headless --editor --path . --quit
       - name: Run economy and save tests
         run: godot --headless --path . --script res://tests/test_economy.gd
+      - name: Run save backup recovery and migration regression test
+        run: godot --headless --path . --script res://tests/test_save_recovery.gd
       - name: Run performance telemetry smoke test
         run: godot --headless --path . --script res://tests/test_performance_telemetry.gd
       - name: Run OSM chunk streaming regression test
         run: timeout 45s godot --headless --path . --script res://tests/test_osm_chunk_streaming.gd
       - name: Run gearbox and nitro control regression test
-        run: godot --headless --path . --script res://tests/test_vehicle_transmission.gd
+        run: timeout 30s godot --headless --path . --script res://tests/test_vehicle_transmission.gd
       - name: Run Peykan model assembly smoke test
         run: godot --headless --path . --script res://tests/test_vehicle_model.gd
       - name: Run all seven camera mode smoke tests

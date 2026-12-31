@@ -13,6 +13,10 @@ func _initialize() -> void:
  assert(not Economy.add_income(data,350,"test mission","mission_test_1"),"Duplicate mission reward must be rejected")
  assert(data["credits"] == 11350,"Only one mission reward may be credited")
  assert(data["income_total"] == 350,"Income total must be tracked")
+ for level in range(4):
+  assert(Economy.upgrade(data,"engine",500), "Engine upgrades must work through level five")
+ assert(not Economy.upgrade(data,"engine",500), "Upgrade level must be capped at five")
+ assert(not Economy.upgrade(data,"unknown_upgrade",100), "Unknown upgrades must be rejected")
  var original := Economy.selected_color(data)
  Economy.set_color(data,Color(0.1,0.2,0.3))
  assert(Economy.selected_color(data) != original,"Paint selection must persist in save data")

@@ -9,6 +9,7 @@ var car: VehicleBody3D
 var follow_camera: Camera3D
 var camera_modes := ["CHASE", "CLOSE", "FAR", "HOOD", "COCKPIT", "BUMPER", "CINEMATIC"]
 var camera_index := 0
+var camera_initialized := false
 var hud: CanvasLayer
 var speed_label: Label
 var money_label: Label
@@ -106,25 +107,27 @@ func _process(delta: float) -> void:
   speed_label.text = "سرعت: %d km/h" % int(car.linear_velocity.length() * 3.6)
   var moved := Vector2(car.global_position.x-last_car_position.x,car.global_position.z-last_car_position.z).length()
   last_car_position = car.global_position
-  if moved < 25.0 and moved > 0.02:
+  var plausible_step := maxf(25.0, car.linear_velocity.length() * delta * 2.5 + 5.0)
+  if moved > 0.02 and moved <= plausible_step:
    _record_driving_distance(moved)
-   var colliding := not car.get_colliding_bodies().is_empty()
+   var colliding := _has_obstacle_collision()
    if colliding and not was_colliding:
     save_data["collision_free_run_id"] = int(save_data.get("collision_free_run_id",0)) + 1
     save_data["collision_free_distance_m"] = 0.0
     save_data["collision_free_milestones"] = 0
     SaveScript.save_data(save_data)
-   elif not colliding and moved > 0.02:
+   elif not colliding:
     _record_clean_distance(moved)
    was_colliding = colliding
   if is_instance_valid(gear_label):
    gear_label.text = "دنده: " + str(car.call("gear_label"))
   if is_instance_valid(nitro_label):
    nitro_label.text = "نیترو: %d%%" % int(float(car.get("nitro_amount")) * 100.0)
+  var weather_anchor := follow_camera.global_position if is_instance_valid(follow_camera) else car.global_position
   if is_instance_valid(rain_particles):
-   rain_particles.global_position = car.global_position + Vector3(0,12,0)
+   rain_particles.global_position = weather_anchor + Vector3(0,20,0)
   if is_instance_valid(rain_splash_particles):
-   rain_splash_particles.global_position = Vector3(car.global_position.x,0.12,car.global_position.z)
+   rain_splash_particles.global_position = Vector3(weather_anchor.x,0.12,weather_anchor.z)
 func _mat(color: Color, roughness := 0.85, metallic := 0.0) -> StandardMaterial3D:
  var m := StandardMaterial3D.new()
  m.albedo_color = color
@@ -147,6 +150,11 @@ func _box(parent: Node3D, size: Vector3, pos: Vector3, material: Material, colli
   shape.shape = box
   body.add_child(shape)
   body.position = pos
+  if size.x >= 1000.0 and size.z >= 1000.0:
+   body.name = "WorldGround"
+   body.set_meta("drivable_surface", true)
+  else:
+   body.name = instance.name + "_Collision"
   parent.add_child(body)
  return instance
 func _build_environment() -> void:
@@ -172,7 +180,7 @@ func _build_environment() -> void:
  rain_particles.amount = 650
  rain_particles.lifetime = 1.25
  rain_particles.emitting = false
- rain_particles.visibility_aabb = AABB(Vector3(-24,-2,-24),Vector3(48,28,48))
+ rain_particles.visibility_aabb = AABB(Vector3(-54,-8,-54),Vector3(108,52,108))
  var rain_process := ParticleProcessMaterial.new()
  rain_process.direction = Vector3(0,-1,0)
  rain_process.spread = 4.0
@@ -188,7 +196,7 @@ func _build_environment() -> void:
  rain_mesh.material = rain_mat
  rain_particles.draw_pass_1 = rain_mesh
  rain_process.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
- rain_process.emission_box_extents = Vector3(22.0, 10.0, 22.0)
+ rain_process.emission_box_extents = Vector3(48.0, 18.0, 48.0)
  rain_particles.local_coords = false
  add_child(rain_particles)
  _build_rain_audio()
@@ -197,7 +205,7 @@ func _build_environment() -> void:
  rain_splash_particles.amount = 280
  rain_splash_particles.lifetime = 0.5
  rain_splash_particles.emitting = false
- rain_splash_particles.visibility_aabb = AABB(Vector3(-24,-1,-24),Vector3(48,4,48))
+ rain_splash_particles.visibility_aabb = AABB(Vector3(-54,-1,-54),Vector3(108,4,108))
  var splash_process := ParticleProcessMaterial.new()
  splash_process.direction = Vector3.UP
  splash_process.spread = 180.0
@@ -205,7 +213,7 @@ func _build_environment() -> void:
  splash_process.initial_velocity_max = 2.2
  splash_process.gravity = Vector3(0,-5.0,0)
  splash_process.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
- splash_process.emission_box_extents = Vector3(22.0,0.04,22.0)
+ splash_process.emission_box_extents = Vector3(48.0,0.04,48.0)
  splash_process.scale_min = 0.025
  splash_process.scale_max = 0.075
  rain_splash_particles.process_material = splash_process
@@ -310,11 +318,11 @@ func _build_city_block() -> void:
  var asphalt := asphalt_material
  var concrete := _mat(Color(0.48, 0.47, 0.43))
  var ground := _mat(Color(0.36, 0.34, 0.29))
- _box(self, Vector3(3200, 0.5, 3200), Vector3(0, -0.5, 0), ground)
+ _box(self, Vector3(3200, 0.5, 3200), Vector3(0, -0.25, 0), ground)
  # Procedural test grid only; it is not real Tehran GIS data.
  for i in range(-4, 5):
-  _box(self, Vector3(220, 0.08, 12), Vector3(0, -0.18, i * 42), asphalt, false)
-  _box(self, Vector3(12, 0.08, 220), Vector3(i * 42, -0.17, 0), asphalt, false)
+  _box(self, Vector3(220, 0.08, 12), Vector3(0, 0.04, i * 42), asphalt, false)
+  _box(self, Vector3(12, 0.08, 220), Vector3(i * 42, 0.04, 0), asphalt, false)
  for x in range(-3, 4):
   for z in range(-3, 4):
    if abs(x) < 2 and abs(z) < 2:
@@ -360,6 +368,7 @@ func _build_car() -> void:
    cylinder.top_radius = 0.36
    cylinder.bottom_radius = 0.36
    cylinder.height = 0.22
+   wheel_visual.name = "WheelTire"
    wheel_visual.mesh = cylinder
    wheel_visual.rotation_degrees.z = 90
    wheel_visual.material_override = tire_mat
@@ -369,6 +378,7 @@ func _build_car() -> void:
    hub_mesh.top_radius = 0.145
    hub_mesh.bottom_radius = 0.145
    hub_mesh.height = 0.235
+   hub.name = "WheelHub"
    hub.mesh = hub_mesh
    hub.rotation_degrees.z = 90
    hub.material_override = _mat(Color(0.62,0.64,0.65),0.28,0.75)
@@ -410,50 +420,74 @@ func _build_camera() -> void:
  follow_camera = Camera3D.new()
  add_child(follow_camera)
  follow_camera.current = true
- _update_camera()
+ follow_camera.near = 0.08
+ _update_camera(1.0)
 func _update_camera(delta: float = 0.016) -> void:
  if not is_instance_valid(follow_camera) or not is_instance_valid(car):
   return
  var basis: Basis = car.global_transform.basis
+ # External views stay clear of the car; cockpit is intentionally inside the cabin.
  var offsets := [
-  Vector3(0,4.4,8.5),
-  Vector3(0,3.0,5.2),
-  Vector3(0,6.8,12.5),
-  Vector3(0,1.30,-1.42),
-  Vector3(0,1.40,-0.38),
-  Vector3(0,0.78,-2.35),
-  Vector3(5.0,4.8,7.0)
+  Vector3(0,4.6,9.0),
+  Vector3(0,3.2,5.8),
+  Vector3(0,7.2,13.5),
+  Vector3(0,1.38,-1.72),
+  Vector3(-0.42,1.48,-0.48),
+  Vector3(0,0.82,-2.42),
+  Vector3(5.4,5.0,7.8)
  ]
  var desired_position: Vector3 = car.global_position + basis * offsets[camera_index] * camera_distance_scale + Vector3.UP * camera_height_offset
  var speed_kmh := car.linear_velocity.length() * 3.6
- var shake_strength := clampf(speed_kmh / 170.0,0.0,1.0) * 0.018
+ var shake_strength := clampf(speed_kmh / 170.0,0.0,1.0) * 0.012
  var shake_time := float(Time.get_ticks_msec()) * 0.018
- desired_position += basis * Vector3(sin(shake_time),cos(shake_time*1.31)*0.55,0.0) * shake_strength
+ if camera_index != 3 and camera_index != 4 and camera_index != 5:
+  desired_position += basis * Vector3(sin(shake_time),cos(shake_time*1.31)*0.55,0.0) * shake_strength
+
  var forward: Vector3 = -basis.z
  var look_target: Vector3
  if camera_index == 4 or camera_index == 3 or camera_index == 5:
-  look_target = car.global_position + Vector3.UP * 1.28 + forward * (10.0 if camera_index == 4 else 7.0)
+  look_target = car.global_position + Vector3.UP * 1.42 + forward * (12.0 if camera_index == 4 else 8.0)
  else:
-  look_target = car.global_position + Vector3.UP * 1.05 + forward * 2.2 + car.linear_velocity * 0.10
- if camera_index != 4 and camera_index != 3 and camera_index != 5:
-  var query := PhysicsRayQueryParameters3D.create(car.global_position + Vector3.UP * 1.15, desired_position)
+  look_target = car.global_position + Vector3.UP * 1.12 + forward * 2.4 + car.linear_velocity * 0.08
+
+ # Raycast every external camera against buildings and obstacles. Interior views
+ # are kept inside the cabin and are not pulled through the windshield.
+ if camera_index != 3 and camera_index != 4 and camera_index != 5:
+  var pivot := car.global_position + Vector3.UP * 1.18
+  var query := PhysicsRayQueryParameters3D.create(pivot, desired_position)
   query.exclude = [car.get_rid()]
   var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
   if not hit.is_empty():
-   desired_position = hit.position + hit.normal * 0.32
-   desired_position.y = maxf(desired_position.y, car.global_position.y + 0.48)
+   desired_position = hit.position + hit.normal * 0.48
+   var away_from_car := desired_position - car.global_position
+   if away_from_car.length() < 2.4:
+    desired_position = car.global_position + away_from_car.normalized() * 2.4
+   desired_position.y = maxf(desired_position.y, car.global_position.y + 0.72)
+
  var direction := look_target - desired_position
  if direction.length_squared() < 0.001:
   direction = -basis.z
  var desired_basis := Basis.looking_at(direction.normalized(), Vector3.UP)
  var desired_transform := Transform3D(desired_basis, desired_position)
- var smoothing := 5.5 if camera_index == 6 else 8.0
- var blend := 1.0 - exp(-maxf(delta,0.001) * smoothing)
- follow_camera.global_transform = follow_camera.global_transform.interpolate_with(desired_transform, blend)
- follow_camera.fov = lerpf(70.0, 78.0, clampf(speed_kmh / 180.0, 0.0, 1.0))
+ if not camera_initialized:
+  follow_camera.global_transform = desired_transform
+  camera_initialized = true
+ else:
+  var smoothing := 5.5 if camera_index == 6 else 8.5
+  var blend := 1.0 - exp(-maxf(delta,0.001) * smoothing)
+  follow_camera.global_transform = follow_camera.global_transform.interpolate_with(desired_transform, blend)
+ follow_camera.fov = lerpf(70.0, 82.0, clampf(speed_kmh / 155.0, 0.0, 1.0))
 
 func _physics_process(delta: float) -> void:
  _update_camera(delta)
+
+func _has_obstacle_collision() -> bool:
+ if not is_instance_valid(car):
+  return false
+ for body in car.get_colliding_bodies():
+  if is_instance_valid(body) and not body.has_meta("drivable_surface"):
+   return true
+ return false
 func _build_hud() -> void:
  hud = CanvasLayer.new()
  add_child(hud)
@@ -571,8 +605,8 @@ func _set_vehicle_glass_wet(enabled: bool, intensity: float = 1.0) -> void:
 func _apply_graphics_quality() -> void:
  var quality_scale: float = [0.55,1.0,1.35][clampi(graphics_quality,0,2)]
  sun_light.shadow_enabled = graphics_quality >= 1
- rain_particles.amount = int((1450 if weather_index == 3 else 650) * quality_scale)
- rain_splash_particles.amount = int((320 if weather_index == 3 else 160) * quality_scale)
+ rain_particles.amount = int((1100 if weather_index == 3 else 520) * quality_scale)
+ rain_splash_particles.amount = int((420 if weather_index == 3 else 180) * quality_scale)
 
 func _build_main_menu() -> void:
  main_menu_root = Control.new()
@@ -637,6 +671,7 @@ func _build_main_menu() -> void:
  _add_menu_button(layout,"تنظیمات",_open_settings)
  _add_menu_button(layout,"انتخاب آب‌وهوا",_menu_cycle_weather)
  _add_menu_button(layout,"تغییر ساعت روز",_cycle_time_of_day)
+ _add_menu_button(layout,"راهنمای بازی",_show_help)
  _add_menu_button(layout,"اطلاعات بازیکن",_show_player_info)
  _add_menu_button(layout,"خروج",_exit_game)
  get_tree().paused = true
@@ -687,6 +722,25 @@ func _apply_time_of_day() -> void:
  sun_light.light_energy = energies[day_phase]
  environment_resource.ambient_light_energy = [0.24,0.85,0.58,0.34][day_phase]
  _update_vehicle_lights()
+
+func _show_help() -> void:
+ var win := Window.new()
+ win.title = "راهنمای رانندگی تهران ۵۷"
+ win.size = Vector2i(440,360)
+ win.transient = true
+ var layout := VBoxContainer.new()
+ layout.add_theme_constant_override("separation",10)
+ win.add_child(layout)
+ var guide := Label.new()
+ guide.text = "گاز: نگه‌دار\nترمز: کاهش سرعت\nفرمان: چپ و راست\nدنده −: خلاص و دنده عقب\nدنده +: دنده‌های جلو\nنیترو: فقط هنگام حرکت رو به جلو\nدوربین: تغییر بین هفت زاویه\nبرای دریافت پول، رانندگی کن و مأموریت ۲ کیلومتر را کامل کن."
+ guide.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+ layout.add_child(guide)
+ var close := Button.new()
+ close.text = "بستن"
+ close.pressed.connect(win.queue_free)
+ layout.add_child(close)
+ hud.add_child(win)
+ win.popup_centered()
 
 func _show_player_info() -> void:
  var distance_km := float(save_data.get("total_distance_m",0.0)) / 1000.0
@@ -871,12 +925,13 @@ func _next_weather() -> void:
    environment_resource.tonemap_exposure = 0.9
   2:
    environment_resource.fog_enabled = false
+   environment_resource.fog_density = 0.0
    sun_light.light_energy = 0.45
    environment_resource.ambient_light_energy = 0.38
    environment_resource.tonemap_exposure = 0.78
   3:
    environment_resource.fog_enabled = true
-   environment_resource.fog_density = 0.012
+   environment_resource.fog_density = 0.018
    sun_light.light_energy = 0.30
    environment_resource.ambient_light_energy = 0.30
    environment_resource.tonemap_exposure = 0.72
@@ -967,16 +1022,29 @@ func _apply_vehicle_upgrades() -> void:
  var suspension_level := int(upgrades.get("suspension",0))
  var brake_level := int(upgrades.get("brakes",0))
  var steering_level := int(upgrades.get("steering",0))
+ var nitro_level := int(upgrades.get("nitro",0))
+ var tires_level := int(upgrades.get("tires",0))
+ var rims_level := clampi(int(upgrades.get("rims",0)),0,5)
  car.set("acceleration",1450.0 + engine_level * 180.0 + turbo_level * 240.0)
- car.set("nitro_force",900.0 + turbo_level * 150.0)
+ car.set("nitro_force",900.0 + turbo_level * 150.0 + nitro_level * 260.0)
+ car.set("nitro_capacity",1.0 + nitro_level * 0.15)
+ car.set("nitro_amount",minf(float(car.get("nitro_amount")),1.0 + nitro_level * 0.15))
  car.set("max_speed",38.0 + gearbox_level * 2.2)
- car.set("braking_force",32.0 + brake_level * 4.0)
+ car.set("braking_force",38.0 + brake_level * 4.0)
  car.set("steering_limit",0.48 + steering_level * 0.025)
+ car.call("set_tire_grip_upgrade",tires_level)
+ var rim_colors := [
+  Color(0.62,0.64,0.65),Color(0.55,0.34,0.18),Color(0.82,0.84,0.86),
+  Color(0.18,0.19,0.21),Color(0.72,0.58,0.34),Color(0.92,0.92,0.92)
+ ]
  for child in car.get_children():
   if child is VehicleWheel3D:
    child.suspension_stiffness = 28.0 + suspension_level * 5.0
    child.damping_compression = 4.2 + suspension_level * 0.35
    child.damping_relaxation = 5.0 + suspension_level * 0.35
+   for wheel_part in child.get_children():
+    if wheel_part is MeshInstance3D and wheel_part.name == "WheelHub":
+     wheel_part.material_override = _mat(rim_colors[rims_level],0.28,0.75)
 
 func _purchase_upgrade(key: String, cost: int, info_label: Label) -> void:
  if Economy.upgrade(save_data,key,cost):
@@ -1082,6 +1150,18 @@ func _open_garage() -> void:
  steering.text = "فرمان‌پذیری — ۴۰۰ پول"
  steering.pressed.connect(func(): _purchase_upgrade("steering",400,info_label))
  layout.add_child(steering)
+ var nitro_upgrade := Button.new()
+ nitro_upgrade.text = "ارتقای مخزن و قدرت نیترو — ۸۰۰ پول"
+ nitro_upgrade.pressed.connect(func(): _purchase_upgrade("nitro",800,info_label))
+ layout.add_child(nitro_upgrade)
+ var tires_upgrade := Button.new()
+ tires_upgrade.text = "لاستیک و چسبندگی — ۶۵۰ پول"
+ tires_upgrade.pressed.connect(func(): _purchase_upgrade("tires",650,info_label))
+ layout.add_child(tires_upgrade)
+ var rims_upgrade := Button.new()
+ rims_upgrade.text = "رینگ اسپرت — ۵۵۰ پول"
+ rims_upgrade.pressed.connect(func(): _purchase_upgrade("rims",550,info_label))
+ layout.add_child(rims_upgrade)
  var close := Button.new()
  close.text = "بستن"
  close.pressed.connect(func():
@@ -1098,3 +1178,8 @@ func _open_garage() -> void:
  )
  hud.add_child(win)
  win.popup_centered()
+
+func _notification(what: int) -> void:
+ if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_PREDELETE:
+  if save_data is Dictionary and not save_data.is_empty():
+   SaveScript.save_data(save_data)
