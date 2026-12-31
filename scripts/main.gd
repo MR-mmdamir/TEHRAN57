@@ -314,18 +314,84 @@ func _build_rain_audio() -> void:
  add_child(rain_audio_player)
 
 func _build_city_block() -> void:
- asphalt_material = _mat(Color(0.12,0.14,0.15),0.98)
- var asphalt_noise := NoiseTexture2D.new()
- var asphalt_noise_source := FastNoiseLite.new()
- asphalt_noise_source.frequency = 0.035
- asphalt_noise_source.fractal_octaves = 3
- asphalt_noise.noise = asphalt_noise_source
- asphalt_noise.width = 256
- asphalt_noise.height = 256
- asphalt_noise.seamless = true
- asphalt_material.roughness_texture = asphalt_noise
- # Large continuous safety ground prevents void exposure while streamed streets load.
- var ground := _mat(Color(0.34,0.32,0.27),0.98)
+ # Multi-scale procedural asphalt: broad worn patches plus fine aggregate grain.
+ asphalt_material = _mat(Color(0.52,0.54,0.56),0.98)
+ var asphalt_grain := NoiseTexture2D.new()
+ var asphalt_grain_source := FastNoiseLite.new()
+ asphalt_grain_source.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+ asphalt_grain_source.frequency = 0.075
+ asphalt_grain_source.fractal_type = FastNoiseLite.FRACTAL_FBM
+ asphalt_grain_source.fractal_octaves = 4
+ asphalt_grain_source.fractal_lacunarity = 2.1
+ asphalt_grain_source.fractal_gain = 0.58
+ asphalt_grain.noise = asphalt_grain_source
+ asphalt_grain.width = 512
+ asphalt_grain.height = 512
+ asphalt_grain.seamless = true
+
+ asphalt_material.albedo_texture = asphalt_grain
+ asphalt_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+ asphalt_material.uv1_scale = Vector3(5.5,5.5,5.5)
+ asphalt_material.roughness_texture = asphalt_grain
+ asphalt_material.roughness = 0.94
+ # A second low-frequency layer breaks up the uniform asphalt tint.
+ var asphalt_wear := NoiseTexture2D.new()
+ var asphalt_wear_source := FastNoiseLite.new()
+ asphalt_wear_source.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+ asphalt_wear_source.frequency = 0.012
+ asphalt_wear_source.fractal_type = FastNoiseLite.FRACTAL_FBM
+ asphalt_wear_source.fractal_octaves = 3
+ asphalt_wear_source.fractal_lacunarity = 2.1
+ asphalt_wear_source.fractal_gain = 0.62
+ asphalt_wear.noise = asphalt_wear_source
+ asphalt_wear.width = 512
+ asphalt_wear.height = 512
+ asphalt_wear.seamless = true
+
+ asphalt_material.detail_enabled = true
+ asphalt_material.detail_albedo = asphalt_wear
+ asphalt_material.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
+ asphalt_material.detail_uv_layer = BaseMaterial3D.DETAIL_UV_1
+ asphalt_material.detail_uv1_scale = Vector3(0.8,0.8,0.8)
+ # Dusty Tehran soil with mottled sand/clay variation and subtle roughness.
+ var ground := _mat(Color(0.66,0.60,0.47),1.0)
+ var soil_noise := NoiseTexture2D.new()
+ var soil_noise_source := FastNoiseLite.new()
+ soil_noise_source.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+ soil_noise_source.frequency = 0.022
+ soil_noise_source.fractal_type = FastNoiseLite.FRACTAL_FBM
+ soil_noise_source.fractal_octaves = 5
+ soil_noise_source.fractal_lacunarity = 2.1
+ soil_noise_source.fractal_gain = 0.66
+ soil_noise.noise = soil_noise_source
+ soil_noise.width = 512
+ soil_noise.height = 512
+ soil_noise.seamless = true
+
+ ground.albedo_texture = soil_noise
+ ground.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+ ground.uv1_scale = Vector3(8.0,8.0,8.0)
+ ground.roughness_texture = soil_noise
+ ground.roughness = 1.0
+ # Fine dirt detail on a second UV layer prevents a flat-color appearance.
+ var soil_grain := NoiseTexture2D.new()
+ var soil_grain_source := FastNoiseLite.new()
+ soil_grain_source.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+ soil_grain_source.frequency = 0.14
+ soil_grain_source.fractal_type = FastNoiseLite.FRACTAL_FBM
+ soil_grain_source.fractal_octaves = 3
+ soil_grain_source.fractal_lacunarity = 2.1
+ soil_grain_source.fractal_gain = 0.55
+ soil_grain.noise = soil_grain_source
+ soil_grain.width = 512
+ soil_grain.height = 512
+ soil_grain.seamless = true
+
+ ground.detail_enabled = true
+ ground.detail_albedo = soil_grain
+ ground.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
+ ground.detail_uv_layer = BaseMaterial3D.DETAIL_UV_1
+ ground.detail_uv1_scale = Vector3(1.7,1.7,1.7)
  _box(self,Vector3(1900,0.5,1900),Vector3(0,-0.25,0),ground,true)
 
 func _build_car() -> void:
