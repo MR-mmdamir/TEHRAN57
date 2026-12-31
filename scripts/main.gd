@@ -29,6 +29,10 @@ var asphalt_material: StandardMaterial3D
 var city_streamer: Node3D
 var camera_distance_scale := 1.0
 var camera_height_offset := 0.0
+var last_car_position := Vector3.ZERO
+var distance_mission_active := false
+var distance_mission_progress := 0.0
+var mission_label: Label
 var sun_light: DirectionalLight3D
 var performance_telemetry: RefCounted
 func _ready() -> void:
@@ -36,6 +40,9 @@ func _ready() -> void:
  _build_environment()
  _build_city_block()
  _build_car()
+ last_car_position = car.global_position
+ distance_mission_active = bool(save_data.get("mission_active",false))
+ distance_mission_progress = float(save_data.get("mission_progress_m",0.0))
  _load_osm_city()
  _build_camera()
  _build_hud()
@@ -48,6 +55,10 @@ func _process(delta: float) -> void:
   performance_telemetry.sample(delta)
  if is_instance_valid(car):
   speed_label.text = "سرعت: %d km/h" % int(car.linear_velocity.length() * 3.6)
+  var moved := Vector2(car.global_position.x-last_car_position.x,car.global_position.z-last_car_position.z).length()
+  last_car_position = car.global_position
+  if moved < 25.0 and moved > 0.02:
+   _record_driving_distance(moved)
   if is_instance_valid(gear_label):
    gear_label.text = "دنده: " + str(car.call("gear_label"))
   if is_instance_valid(nitro_label):
@@ -332,10 +343,14 @@ func _build_hud() -> void:
   else:
    adjust_button.pressed.connect(_adjust_camera_height.bind(float(spec[1])))
   camera_tuning.add_child(adjust_button)
+ mission_label = Label.new()
+ mission_label.text = "مأموریت: غیرفعال"
+ mission_label.position = Vector2(18, 178)
+ hud.add_child(mission_label)
  var reward := Button.new()
- reward.text = "پاداش آزمایشی +100"
+ reward.text = "مأموریت ۲ کیلومتر"
  reward.position = Vector2(maxf(18.0,screen_size.x-260.0),18)
- reward.pressed.connect(_earn_reward)
+ reward.pressed.connect(_start_distance_mission)
  hud.add_child(reward)
  var dealer := Button.new()
  dealer.text = "نمایشگاه"
@@ -381,13 +396,50 @@ func _adjust_camera_distance(amount: float) -> void:
 
 func _adjust_camera_height(amount: float) -> void:
  camera_height_offset = clampf(camera_height_offset + amount, -0.8, 1.4)
-func _earn_reward() -> void:
- save_data["credits"] = int(save_data.get("credits",0)) + 100
- SaveScript.save_data(save_data)
+func _record_driving_distance(meters: float) -> void:
+ var total := float(save_data.get("total_distance_m",0.0)) + meters
+ save_data["total_distance_m"] = total
+ var reached_milestone := floori(total / 1000.0)
+ var paid_milestone := int(save_data.get("distance_milestones",0))
+ while paid_milestone < reached_milestone:
+  paid_milestone += 1
+  Economy.add_income(save_data,75,"پاداش هر یک کیلومتر رانندگی","distance_1km_" + str(paid_milestone))
+ save_data["distance_milestones"] = paid_milestone
+ if distance_mission_active:
+  distance_mission_progress += meters
+  save_data["mission_progress_m"] = distance_mission_progress
+  if distance_mission_progress >= 2000.0:
+   var completed := int(save_data.get("mission_completed_count",0)) + 1
+   save_data["mission_completed_count"] = completed
+   Economy.add_income(save_data,350,"تکمیل مأموریت رانندگی ۲ کیلومتر","mission_drive_2km_" + str(completed))
+   distance_mission_active = false
+   save_data["mission_active"] = false
+   save_data["mission_progress_m"] = 0.0
+   distance_mission_progress = 0.0
+   status_label.text = "مأموریت کامل شد؛ ۳۵۰ پول دریافت کردی."
+   _update_money()
+  elif is_instance_valid(mission_label):
+   mission_label.text = "مأموریت: %.0f / ۲۰۰۰ متر" % distance_mission_progress
+ if reached_milestone > paid_milestone - (1 if reached_milestone > 0 else 0):
+  pass
+ if int(total) % 250 < 2:
+  SaveScript.save_data(save_data)
+ elif distance_mission_active:
+  SaveScript.save_data(save_data)
  _update_money()
+
+func _start_distance_mission() -> void:
+ distance_mission_active = true
+ distance_mission_progress = 0.0
+ save_data["mission_active"] = true
+ save_data["mission_progress_m"] = 0.0
+ SaveScript.save_data(save_data)
+ if is_instance_valid(mission_label):
+  mission_label.text = "مأموریت: ۰ / ۲۰۰۰ متر"
+ status_label.text = "به مسافت ۲ کیلومتر برس و ۳۵۰ پول جایزه بگیر."
 func _update_money() -> void:
  if is_instance_valid(money_label):
-  money_label.text = "اعتبار آزمایشی: %d" % int(save_data.get("credits",0))
+  money_label.text = "پول: %d" % int(save_data.get("credits",0))
 
 func _load_osm_city() -> void:
  var city := Node3D.new()
