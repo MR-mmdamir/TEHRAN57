@@ -32,6 +32,7 @@ var camera_height_offset := 0.0
 var last_car_position := Vector3.ZERO
 var distance_mission_active := false
 var distance_mission_progress := 0.0
+var last_saved_distance_m := 0.0
 var mission_label: Label
 var sun_light: DirectionalLight3D
 var performance_telemetry: RefCounted
@@ -43,6 +44,7 @@ func _ready() -> void:
  last_car_position = car.global_position
  distance_mission_active = bool(save_data.get("mission_active",false))
  distance_mission_progress = float(save_data.get("mission_progress_m",0.0))
+ last_saved_distance_m = float(save_data.get("total_distance_m",0.0))
  _load_osm_city()
  _build_camera()
  _build_hud()
@@ -397,37 +399,37 @@ func _adjust_camera_distance(amount: float) -> void:
 func _adjust_camera_height(amount: float) -> void:
  camera_height_offset = clampf(camera_height_offset + amount, -0.8, 1.4)
 func _record_driving_distance(meters: float) -> void:
- var total := float(save_data.get("total_distance_m",0.0)) + meters
+ var previous_total := float(save_data.get("total_distance_m",0.0))
+ var total := previous_total + meters
  save_data["total_distance_m"] = total
  var reached_milestone := floori(total / 1000.0)
  var paid_milestone := int(save_data.get("distance_milestones",0))
+ var reward_paid := false
  while paid_milestone < reached_milestone:
   paid_milestone += 1
-  Economy.add_income(save_data,75,"پاداش هر یک کیلومتر رانندگی","distance_1km_" + str(paid_milestone))
+  reward_paid = Economy.add_income(save_data,75,"پاداش هر یک کیلومتر رانندگی","distance_1km_" + str(paid_milestone)) or reward_paid
  save_data["distance_milestones"] = paid_milestone
+ var mission_completed := false
  if distance_mission_active:
   distance_mission_progress += meters
   save_data["mission_progress_m"] = distance_mission_progress
   if distance_mission_progress >= 2000.0:
    var completed := int(save_data.get("mission_completed_count",0)) + 1
    save_data["mission_completed_count"] = completed
-   Economy.add_income(save_data,350,"تکمیل مأموریت رانندگی ۲ کیلومتر","mission_drive_2km_" + str(completed))
+   reward_paid = Economy.add_income(save_data,350,"تکمیل مأموریت رانندگی ۲ کیلومتر","mission_drive_2km_" + str(completed)) or reward_paid
    distance_mission_active = false
    save_data["mission_active"] = false
    save_data["mission_progress_m"] = 0.0
    distance_mission_progress = 0.0
+   mission_completed = true
    status_label.text = "مأموریت کامل شد؛ ۳۵۰ پول دریافت کردی."
-   _update_money()
   elif is_instance_valid(mission_label):
    mission_label.text = "مأموریت: %.0f / ۲۰۰۰ متر" % distance_mission_progress
- if reached_milestone > paid_milestone - (1 if reached_milestone > 0 else 0):
-  pass
- if int(total) % 250 < 2:
+ var crossed_save_interval := floori(total / 250.0) > floori(last_saved_distance_m / 250.0)
+ if crossed_save_interval or mission_completed or reward_paid:
   SaveScript.save_data(save_data)
- elif distance_mission_active:
-  SaveScript.save_data(save_data)
- _update_money()
-
+  last_saved_distance_m = total
+  _update_money()
 func _start_distance_mission() -> void:
  distance_mission_active = true
  distance_mission_progress = 0.0
