@@ -2,6 +2,8 @@ extends Node3D
 
 const UrbanDetails = preload("res://scripts/urban_details.gd")
 const HistoricBazaar = preload("res://scripts/historic_bazaar_layout.gd")
+const HistoricGeoJSON = preload("res://scripts/historic_geojson_loader.gd")
+const HISTORIC_GEOJSON_PATH := "res://data/historic_bazaar_1354.geojson"
 
 signal map_loaded(road_segments: int, buildings: int)
 
@@ -27,6 +29,7 @@ var last_center_chunk := Vector2i(999999, 999999)
 var total_road_segments := 0
 var total_buildings := 0
 var using_offline_fallback := false
+var using_historic_dataset := false
 
 func _ready() -> void:
  road_material = StandardMaterial3D.new()
@@ -85,7 +88,10 @@ func _process(delta: float) -> void:
   _refresh_chunks(false)
 
 func fetch_tehran() -> void:
- # Load cached or offline district immediately; network data can replace it later.
+ # Prefer a source-attributed 1354 GeoJSON dataset when one is present and validated.
+ if _load_historic_dataset():
+  return
+ # Otherwise use cached/current OSM data, then the clearly provisional blockout.
  _load_cached_data()
  var south := center_lat - radius_degrees
  var west := center_lon - radius_degrees
@@ -113,6 +119,15 @@ func _on_request_completed(result: int, response_code: int, _headers: PackedStri
  if cache != null:
   cache.store_string(raw)
  _build_records(parsed)
+
+func _load_historic_dataset() -> bool:
+ var result: Dictionary = HistoricGeoJSON.load_file(HISTORIC_GEOJSON_PATH)
+ if not result.get("ok",false):
+  using_historic_dataset = false
+  return false
+ _build_records({"elements":result["elements"]})
+ using_historic_dataset = true
+ return true
 
 func _load_cached_data() -> void:
  if not FileAccess.file_exists(CACHE_PATH):
