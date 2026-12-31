@@ -26,6 +26,9 @@ var car_body_mesh: MeshInstance3D
 var rain_particles: GPUParticles3D
 var rain_splash_particles: GPUParticles3D
 var rain_audio_player: AudioStreamPlayer
+var engine_audio_player: AudioStreamPlayer
+var engine_playback: AudioStreamGeneratorPlayback
+var engine_audio_phase := 0.0
 var asphalt_material: StandardMaterial3D
 var city_streamer: Node3D
 var camera_distance_scale := 1.0
@@ -52,6 +55,7 @@ func _ready() -> void:
  _build_environment()
  _build_city_block()
  _build_car()
+ _build_engine_audio()
  _apply_vehicle_upgrades()
  last_car_position = car.global_position
  distance_mission_active = bool(save_data.get("mission_active",false))
@@ -71,6 +75,7 @@ func _process(delta: float) -> void:
   performance_telemetry.sample(delta)
  if is_instance_valid(garage_preview_root):
   garage_preview_root.rotate_y(delta * 0.32)
+ _update_engine_audio()
  if is_instance_valid(car):
   speed_label.text = "سرعت: %d km/h" % int(car.linear_velocity.length() * 3.6)
   var moved := Vector2(car.global_position.x-last_car_position.x,car.global_position.z-last_car_position.z).length()
@@ -178,6 +183,33 @@ func _build_environment() -> void:
  rain_splash_particles.draw_pass_1 = splash_mesh
  rain_splash_particles.local_coords = false
  add_child(rain_splash_particles) 
+func _build_engine_audio() -> void:
+ var generator := AudioStreamGenerator.new()
+ generator.mix_rate = 22050
+ generator.buffer_length = 0.18
+ engine_audio_player = AudioStreamPlayer.new()
+ engine_audio_player.name = "PeykanEngineAudio"
+ engine_audio_player.stream = generator
+ engine_audio_player.volume_db = -12.0
+ add_child(engine_audio_player)
+ engine_audio_player.play()
+ engine_playback = engine_audio_player.get_stream_playback() as AudioStreamGeneratorPlayback
+
+func _update_engine_audio() -> void:
+ if engine_playback == null or not is_instance_valid(car):
+  return
+ var speed := car.linear_velocity.length()
+ var throttle := Input.get_action_strength("accelerate")
+ var rpm := clampf(700.0 + throttle * 2600.0 + speed * 72.0,700.0,5200.0)
+ var frequency := 42.0 + rpm * 0.026
+ var frames := engine_playback.get_frames_available()
+ for i in range(frames):
+  engine_audio_phase += TAU * frequency / 22050.0
+  if engine_audio_phase > TAU:
+   engine_audio_phase -= TAU
+  var sample := (sin(engine_audio_phase) * 0.10 + sin(engine_audio_phase * 2.0) * 0.035 + sin(engine_audio_phase * 3.0) * 0.012) * (0.55 + throttle * 0.45)
+  engine_playback.push_frame(Vector2(sample,sample))
+
 func _build_rain_audio() -> void:
  var sample_rate := 22050
  var stream := AudioStreamWAV.new()
