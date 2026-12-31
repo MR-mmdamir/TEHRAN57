@@ -55,7 +55,7 @@ func _process(delta: float) -> void:
   if is_instance_valid(rain_particles):
    rain_particles.global_position = car.global_position + Vector3(0,12,0)
   if is_instance_valid(rain_splash_particles):
-   rain_splash_particles.global_position = car.global_position + Vector3(0,-0.12,0)
+   rain_splash_particles.global_position = Vector3(car.global_position.x,0.12,car.global_position.z)
 func _mat(color: Color, roughness := 0.85, metallic := 0.0) -> StandardMaterial3D:
  var m := StandardMaterial3D.new()
  m.albedo_color = color
@@ -401,6 +401,8 @@ func _next_weather() -> void:
   asphalt_material.metallic = 0.14 if wet else 0.0
  if is_instance_valid(city_streamer):
   city_streamer.call("set_wetness",wet,intensity)
+ if is_instance_valid(car):
+  car.call("set_wet_weather",intensity if wet else 0.0)
  match weather_index:
   0:
    environment_resource.background_mode = Environment.BG_SKY
