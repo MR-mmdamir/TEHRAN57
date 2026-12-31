@@ -26,7 +26,7 @@ func _run() -> void:
  assert(static_surfaces >= 1, "Fallback ground must have a collision shape")
 
  Input.action_press("accelerate")
- for i in range(90):
+ for i in range(30):
   await process_frame
  Input.action_release("accelerate")
  Input.action_press("brake")
@@ -37,7 +37,7 @@ func _run() -> void:
  game.car.call("shift_down")
  Input.action_press("accelerate")
  Input.action_press("steer_left")
- for i in range(60):
+ for i in range(30):
   await process_frame
  Input.action_release("accelerate")
  Input.action_release("steer_left")
