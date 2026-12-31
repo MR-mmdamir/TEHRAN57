@@ -54,6 +54,10 @@ var garage_preview_body: MeshInstance3D
 var vehicle_headlights: Array[SpotLight3D] = []
 var sun_light: DirectionalLight3D
 var performance_telemetry: RefCounted
+var last_safe_transform := Transform3D.IDENTITY
+var safe_ground_clock := 0.0
+var rpm_label: Label
+var pause_overlay: Control
 func _ready() -> void:
  save_data = SaveScript.load_data()
  graphics_quality = clampi(int(save_data.get("graphics_quality",1)),0,2)
@@ -65,6 +69,7 @@ func _ready() -> void:
  _build_environment()
  _build_city_block()
  _build_car()
+ last_safe_transform = car.global_transform
  _apply_time_of_day()
  _build_engine_audio()
  _build_wind_audio()
@@ -105,6 +110,9 @@ func _process(delta: float) -> void:
    mission_label.text = "مأموریت: %.0f متر | %.0f ثانیه" % [distance_mission_progress,180.0-distance_mission_elapsed]
  if is_instance_valid(car):
   speed_label.text = "سرعت: %d km/h" % int(car.linear_velocity.length() * 3.6)
+  if is_instance_valid(rpm_label):
+   var throttle := Input.get_action_strength("accelerate")
+   rpm_label.text = "دور موتور: %d RPM" % int(clampf(750.0 + throttle * 3200.0 + car.linear_velocity.length() * 65.0,750.0,6200.0))
   var moved := Vector2(car.global_position.x-last_car_position.x,car.global_position.z-last_car_position.z).length()
   last_car_position = car.global_position
   var plausible_step := maxf(25.0, car.linear_velocity.length() * delta * 2.5 + 5.0)
@@ -321,8 +329,8 @@ func _build_city_block() -> void:
  _box(self, Vector3(3200, 0.5, 3200), Vector3(0, -0.25, 0), ground)
  # Procedural test grid only; it is not real Tehran GIS data.
  for i in range(-4, 5):
-  _box(self, Vector3(220, 0.08, 12), Vector3(0, 0.04, i * 42), asphalt, false)
-  _box(self, Vector3(12, 0.08, 220), Vector3(i * 42, 0.04, 0), asphalt, false)
+  _box(self, Vector3(220, 0.08, 12), Vector3(0, 0.04, i * 42), asphalt, true)
+  _box(self, Vector3(12, 0.08, 220), Vector3(i * 42, 0.04, 0), asphalt, true)
  for x in range(-3, 4):
   for z in range(-3, 4):
    if abs(x) < 2 and abs(z) < 2:
@@ -335,9 +343,13 @@ func _build_car() -> void:
  car.name = "Peykan_Prototype"
  car.set_script(VehicleScript)
  car.contact_monitor = true
- car.max_contacts_reported = 8
+ car.max_contacts_reported = 12
+ car.collision_layer = 2
+ car.collision_mask = 1
+ car.center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
+ car.center_of_mass = Vector3(0.0,-0.22,0.08)
  add_child(car)
- car.position = Vector3(0, 0.55, 0)
+ car.position = Vector3(0, 0.68, 0)
  car.mass = 1120.0
  car.linear_damp = 0.12
  car.angular_damp = 1.8
@@ -355,7 +367,8 @@ func _build_car() -> void:
    wheel.name = ("Front" if z < 0.0 else "Rear") + ("Left" if x < 0.0 else "Right")
    wheel.position = Vector3(x, 0.10, z)
    wheel.wheel_radius = 0.36
-   wheel.wheel_rest_length = 0.22
+   wheel.wheel_rest_length = 0.24
+   wheel.wheel_collision_mask = 1
    wheel.suspension_stiffness = 28.0
    wheel.damping_compression = 4.2
    wheel.damping_relaxation = 5.0
@@ -479,7 +492,35 @@ func _update_camera(delta: float = 0.016) -> void:
  follow_camera.fov = lerpf(70.0, 82.0, clampf(speed_kmh / 155.0, 0.0, 1.0))
 
 func _physics_process(delta: float) -> void:
+ _recover_vehicle_if_needed(delta)
  _update_camera(delta)
+
+func _recover_vehicle_if_needed(delta: float) -> void:
+ if not is_instance_valid(car):
+  return
+ var p := car.global_position
+ var outside_world := absf(p.x) > 1550.0 or absf(p.z) > 1550.0
+ if p.y < -2.5 or p.y > 120.0 or outside_world:
+  car.global_transform = last_safe_transform
+  car.linear_velocity = Vector3.ZERO
+  car.angular_velocity = Vector3.ZERO
+  car.engine_force = 0.0
+  car.brake = 35.0
+  car.sleeping = false
+  safe_ground_clock = 0.0
+  if is_instance_valid(status_label):
+   status_label.text = "خودرو به آخرین موقعیت امن بازگردانده شد."
+  return
+ safe_ground_clock += delta
+ if safe_ground_clock < 0.12:
+  return
+ safe_ground_clock = 0.0
+ var query := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 1.2,p + Vector3.DOWN * 2.2,1,[car.get_rid()])
+ var hit := get_world_3d().direct_space_state.intersect_ray(query)
+ if not hit.is_empty() and hit.normal.y > 0.62 and p.y > hit.position.y + 0.35:
+  var safe := car.global_transform
+  safe.origin.y = hit.position.y + 0.68
+  last_safe_transform = safe
 
 func _has_obstacle_collision() -> bool:
  if not is_instance_valid(car):
@@ -510,6 +551,10 @@ func _build_hud() -> void:
  gear_label.text = "دنده: 1"
  gear_label.position = Vector2(18, 124)
  hud.add_child(gear_label)
+ rpm_label = Label.new()
+ rpm_label.text = "دور موتور: 750 RPM"
+ rpm_label.position = Vector2(18, 150)
+ hud.add_child(rpm_label)
  nitro_label = Label.new()
  nitro_label.text = "نیترو: 100%"
  nitro_label.position = Vector2(18, 150)
@@ -593,6 +638,11 @@ func _build_hud() -> void:
  menu_button.position = Vector2(maxf(18.0,screen_size.x-140.0),106)
  menu_button.pressed.connect(_show_main_menu)
  hud.add_child(menu_button)
+ var pause_button := Button.new()
+ pause_button.text = "توقف"
+ pause_button.position = Vector2(maxf(18.0,screen_size.x-140.0),106)
+ pause_button.pressed.connect(_toggle_pause_overlay)
+ hud.add_child(pause_button)
 
 func _set_vehicle_glass_wet(enabled: bool, intensity: float = 1.0) -> void:
  if not is_instance_valid(car) or not car.has_meta("peykan_glass_material"):
@@ -790,6 +840,53 @@ func _add_hold_button(parent: Node, caption: String, action: String) -> void:
  button.button_down.connect(func(): Input.action_press(action))
  button.button_up.connect(func(): Input.action_release(action))
  parent.add_child(button)
+func _toggle_pause_overlay() -> void:
+ if is_instance_valid(pause_overlay):
+  pause_overlay.queue_free()
+  pause_overlay = null
+  get_tree().paused = false
+  return
+ get_tree().paused = true
+ pause_overlay = Control.new()
+ pause_overlay.process_mode = Node.PROCESS_MODE_ALWAYS
+ pause_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+ pause_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+ var shade := ColorRect.new()
+ shade.color = Color(0.015,0.025,0.04,0.82)
+ shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+ pause_overlay.add_child(shade)
+ var panel := PanelContainer.new()
+ panel.custom_minimum_size = Vector2(300,220)
+ panel.set_anchors_preset(Control.PRESET_CENTER)
+ panel.position = Vector2(-150,-110)
+ pause_overlay.add_child(panel)
+ var column := VBoxContainer.new()
+ column.add_theme_constant_override("separation",14)
+ panel.add_child(column)
+ var title := Label.new()
+ title.text = "بازی متوقف شد"
+ title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+ column.add_child(title)
+ var resume := Button.new()
+ resume.text = "ادامه رانندگی"
+ resume.pressed.connect(func():
+  get_tree().paused = false
+  pause_overlay.queue_free()
+  pause_overlay = null
+ )
+ column.add_child(resume)
+ var back_to_menu := Button.new()
+ back_to_menu.text = "بازگشت به منو"
+ back_to_menu.pressed.connect(func():
+  get_tree().paused = false
+  if is_instance_valid(pause_overlay):
+   pause_overlay.queue_free()
+   pause_overlay = null
+  _show_main_menu()
+ )
+ column.add_child(back_to_menu)
+ hud.add_child(pause_overlay)
+
 func _next_camera() -> void:
  camera_index = (camera_index + 1) % camera_modes.size()
  status_label.text = "دوربین: " + camera_modes[camera_index]
