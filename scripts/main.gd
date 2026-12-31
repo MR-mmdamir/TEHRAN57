@@ -46,6 +46,9 @@ var sun_light: DirectionalLight3D
 var performance_telemetry: RefCounted
 func _ready() -> void:
  save_data = SaveScript.load_data()
+ graphics_quality = clampi(int(save_data.get("graphics_quality",1)),0,2)
+ camera_distance_scale = clampf(float(save_data.get("camera_distance_scale",1.0)),0.65,1.5)
+ camera_height_offset = clampf(float(save_data.get("camera_height_offset",0.0)),-0.8,1.4)
  _build_environment()
  _build_city_block()
  _build_car()
@@ -461,7 +464,7 @@ func _build_hud() -> void:
  hud.add_child(menu_button)
 
 func _apply_graphics_quality() -> void:
- var quality_scale := [0.55,1.0,1.35][clampi(graphics_quality,0,2)]
+ var quality_scale: float = [0.55,1.0,1.35][clampi(graphics_quality,0,2)]
  sun_light.shadow_enabled = graphics_quality >= 1
  rain_particles.amount = int((1450 if weather_index == 3 else 650) * quality_scale)
  rain_splash_particles.amount = int((320 if weather_index == 3 else 160) * quality_scale)
@@ -601,9 +604,11 @@ func _open_settings() -> void:
  quality.add_item("گرافیک پایین")
  quality.add_item("گرافیک متوسط")
  quality.add_item("گرافیک بالا")
- quality.select(1)
+ quality.select(graphics_quality)
  quality.item_selected.connect(func(index: int):
   graphics_quality = index
+  save_data["graphics_quality"] = graphics_quality
+  SaveScript.save_data(save_data)
   _apply_graphics_quality()
  )
  layout.add_child(quality)
@@ -635,9 +640,13 @@ func _shift_down() -> void:
 
 func _adjust_camera_distance(amount: float) -> void:
  camera_distance_scale = clampf(camera_distance_scale + amount, 0.65, 1.5)
+ save_data["camera_distance_scale"] = camera_distance_scale
+ SaveScript.save_data(save_data)
 
 func _adjust_camera_height(amount: float) -> void:
  camera_height_offset = clampf(camera_height_offset + amount, -0.8, 1.4)
+ save_data["camera_height_offset"] = camera_height_offset
+ SaveScript.save_data(save_data)
 func _record_driving_distance(meters: float) -> void:
  var previous_total := float(save_data.get("total_distance_m",0.0))
  var total := previous_total + meters
