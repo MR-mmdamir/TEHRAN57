@@ -82,6 +82,12 @@ func _build_car() -> void:
  car.set_script(VehicleScript)
  add_child(car)
  car.position = Vector3(0, 1.1, 0)
+ var car_collision := CollisionShape3D.new()
+ var car_shape := BoxShape3D.new()
+ car_shape.size = Vector3(2.0, 1.6, 4.1)
+ car_collision.shape = car_shape
+ car_collision.position = Vector3(0, 0.85, 0)
+ car.add_child(car_collision)
  var body_mat := _mat(Color(0.72, 0.69, 0.56), 0.28)
  var glass_mat := _mat(Color(0.12, 0.2, 0.24), 0.12)
  var tire_mat := _mat(Color(0.025, 0.025, 0.028))
