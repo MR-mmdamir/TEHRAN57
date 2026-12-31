@@ -3,6 +3,7 @@ const VehicleScript = preload("res://scripts/vehicle_controller.gd")
 const SaveScript = preload("res://scripts/save_manager.gd")
 const Economy = preload("res://scripts/economy.gd")
 const OSMCity = preload("res://scripts/osm_city.gd")
+const PerformanceTelemetry = preload("res://scripts/performance_telemetry.gd")
 var car: VehicleBody3D
 var follow_camera: Camera3D
 var camera_modes := ["CHASE", "CLOSE", "FAR", "HOOD", "COCKPIT", "BUMPER", "CINEMATIC"]
@@ -21,6 +22,7 @@ var weather_index := 0
 var car_body_mesh: MeshInstance3D
 var rain_particles: GPUParticles3D
 var sun_light: DirectionalLight3D
+var performance_telemetry: RefCounted
 func _ready() -> void:
  save_data = SaveScript.load_data()
  _build_environment()
@@ -30,7 +32,12 @@ func _ready() -> void:
  _build_camera()
  _build_hud()
  _update_money()
-func _process(_delta: float) -> void:
+ performance_telemetry = PerformanceTelemetry.new()
+ performance_telemetry.begin_log()
+ performance_telemetry.mark_startup_complete()
+func _process(delta: float) -> void:
+ if is_instance_valid(performance_telemetry):
+  performance_telemetry.sample(delta)
  if is_instance_valid(car):
   speed_label.text = "سرعت: %d km/h" % int(car.linear_velocity.length() * 3.6)
   if is_instance_valid(rain_particles):
