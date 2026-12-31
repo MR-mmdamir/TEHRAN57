@@ -100,9 +100,11 @@ static func save_data(data: Dictionary) -> bool:
  var temp_absolute := ProjectSettings.globalize_path(TEMP_PATH)
  var backup_absolute := ProjectSettings.globalize_path(BACKUP_PATH)
  if FileAccess.file_exists(SAVE_PATH):
-  var backup_error := DirAccess.copy_absolute(save_absolute, backup_absolute)
-  if backup_error != OK:
-   push_warning("Could not refresh save backup: %s" % backup_error)
+  # Never overwrite a valid backup with a corrupt or truncated primary save.
+  if not _read_dictionary(SAVE_PATH).is_empty():
+   var backup_error := DirAccess.copy_absolute(save_absolute, backup_absolute)
+   if backup_error != OK:
+    push_warning("Could not refresh save backup: %s" % backup_error)
   var remove_error := DirAccess.remove_absolute(save_absolute)
   if remove_error != OK:
    push_error("Could not replace old save file: %s" % remove_error)
