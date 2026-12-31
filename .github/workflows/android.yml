@@ -181,7 +181,7 @@ jobs:
         with:
           name: TEHRAN57-v0.3.1-android-debug
           path: |
-            build/TEHRAN57-debug.apk
+            build/TEHRAN57-v0.3.1-debug.apk
             build/apk-badging.txt
           if-no-files-found: error
           retention-days: 90
@@ -195,5 +195,5 @@ jobs:
           prerelease: true
           generate_release_notes: true
           files: |
-            build/TEHRAN57-debug.apk
+            build/TEHRAN57-v0.3.1-debug.apk
             build/apk-badging.txt
