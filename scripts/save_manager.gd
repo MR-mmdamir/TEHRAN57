@@ -1,30 +1,81 @@
 extends RefCounted
-const SAVE_PATH := "user://tehran57_save.json"
-static func load_data() -> Dictionary:
- if not FileAccess.file_exists(SAVE_PATH):
-  return _default_data()
- var file := FileAccess.open(SAVE_PATH,FileAccess.READ)
- if file == null:
-  return _default_data()
- var parsed: Variant = JSON.parse_string(file.get_as_text())
- if parsed is Dictionary:
-  var data: Dictionary = parsed
-  _migrate(data)
-  return data
- return _default_data()
+const CATALOG := {
+ "peykan_1357":{"name":"پیکان ۱۳۵۷","price":0,"color":Color(0.72,0.69,0.56),"power":1.0},
+ "renault_5_1978":{"name":"رنو ۵","price":1800,"color":Color(0.65,0.18,0.12),"power":1.08},
+ "benz_w123_1978":{"name":"بنز W123","price":8500,"color":Color(0.72,0.74,0.72),"power":1.18},
+ "bmw_e21_1978":{"name":"ب‌ام‌و سری ۳ E21","price":11000,"color":Color(0.12,0.24,0.52),"power":1.3},
+ "cadillac_1978":{"name":"کادیلاک سویل","price":16000,"color":Color(0.22,0.35,0.25),"power":1.42}
+}
+static func _has_transaction(data: Dictionary, transaction_id: String) -> bool:
+ if transaction_id in data.get("processed_transaction_ids", []):
+  return true
+ for entry in data.get("transactions", []):
+  if str(entry.get("id", "")) == transaction_id:
+   return true
+ return false
 
-static func _default_data() -> Dictionary:
- return {"credits":0,"owned_vehicles":["peykan_1357"],"selected_vehicle":"peykan_1357","transactions":[],"processed_transaction_ids":[],"income_total":0,"expense_total":0,"total_distance_m":0.0,"distance_milestones":0,"mission_completed_count":0,"mission_active":false,"mission_progress_m":0.0}
+static func add_income(data: Dictionary, amount: int, source: String, transaction_id: String) -> bool:
+ if amount <= 0 or transaction_id.is_empty() or _has_transaction(data, transaction_id):
+  return false
+ data["credits"] = int(data.get("credits", 0)) + amount
+ data["income_total"] = int(data.get("income_total", 0)) + amount
+ var processed: Array = data.get("processed_transaction_ids", [])
+ processed.append(transaction_id)
+ data["processed_transaction_ids"] = processed
+ var transactions: Array = data.get("transactions", [])
+ transactions.append({"id":transaction_id,"type":"income","amount":amount,"source":source,"timestamp":Time.get_unix_time_from_system()})
+ if transactions.size() > 500:
+  transactions.pop_front()
+ data["transactions"] = transactions
+ return true
 
-static func _migrate(data: Dictionary) -> void:
- for key in _default_data().keys():
-  if not data.has(key):
-   data[key] = _default_data()[key]
- if not data["owned_vehicles"] is Array:
-  data["owned_vehicles"] = ["peykan_1357"]
- if "peykan_1357" not in data["owned_vehicles"]:
-  data["owned_vehicles"].append("peykan_1357")
-static func save_data(data: Dictionary) -> void:
- var file := FileAccess.open(SAVE_PATH,FileAccess.WRITE)
- if file != null:
-  file.store_string(JSON.stringify(data))
+static func _add_expense(data: Dictionary, amount: int, source: String, transaction_id: String) -> bool:
+ if amount <= 0 or int(data.get("credits", 0)) < amount or _has_transaction(data, transaction_id):
+  return false
+ data["credits"] = int(data.get("credits", 0)) - amount
+ data["expense_total"] = int(data.get("expense_total", 0)) + amount
+ var processed: Array = data.get("processed_transaction_ids", [])
+ processed.append(transaction_id)
+ data["processed_transaction_ids"] = processed
+ var transactions: Array = data.get("transactions", [])
+ transactions.append({"id":transaction_id,"type":"expense","amount":amount,"source":source,"timestamp":Time.get_unix_time_from_system()})
+ if transactions.size() > 500:
+  transactions.pop_front()
+ data["transactions"] = transactions
+ return true
+
+static func buy(data: Dictionary, vehicle_id: String) -> bool:
+ if not CATALOG.has(vehicle_id):
+  return false
+ var owned: Array = data.get("owned_vehicles",["peykan_1357"])
+ if vehicle_id in owned:
+  data["selected_vehicle"]=vehicle_id
+  return true
+ var price: int = CATALOG[vehicle_id]["price"]
+ if int(data.get("credits",0)) < price:
+  return false
+ if not _add_expense(data, price, "خرید خودرو: " + str(CATALOG[vehicle_id]["name"]), "vehicle_purchase:" + vehicle_id):
+  return false
+ owned.append(vehicle_id)
+ data["owned_vehicles"]=owned
+ data["selected_vehicle"]=vehicle_id
+ data["vehicle_colors"]=data.get("vehicle_colors",{})
+ return true
+static func upgrade(data: Dictionary, key: String, cost: int) -> bool:
+ var upgrades: Dictionary=data.get("upgrades",{})
+ var next_level := int(upgrades.get(key,0)) + 1
+ if not _add_expense(data, cost, "ارتقای " + key, "upgrade:" + key + ":" + str(next_level)):
+  return false
+ upgrades[key]=next_level
+ data["upgrades"]=upgrades
+ return true
+static func selected_color(data: Dictionary) -> Color:
+ var colors: Dictionary=data.get("vehicle_colors",{})
+ var id: String=str(data.get("selected_vehicle","peykan_1357"))
+ if colors.has(id):
+  return Color.html(str(colors[id]))
+ return CATALOG.get(id,CATALOG["peykan_1357"])["color"]
+static func set_color(data: Dictionary, color: Color) -> void:
+ var colors: Dictionary=data.get("vehicle_colors",{})
+ colors[str(data.get("selected_vehicle","peykan_1357"))]=color.to_html(false)
+ data["vehicle_colors"]=colors
