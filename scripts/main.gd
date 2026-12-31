@@ -47,6 +47,7 @@ func _ready() -> void:
  _build_environment()
  _build_city_block()
  _build_car()
+ _apply_vehicle_upgrades()
  last_car_position = car.global_position
  distance_mission_active = bool(save_data.get("mission_active",false))
  distance_mission_progress = float(save_data.get("mission_progress_m",0.0))
@@ -770,15 +771,50 @@ func _open_dealership() -> void:
  hud.add_child(win)
  win.popup_centered()
 
+func _apply_vehicle_upgrades() -> void:
+ if not is_instance_valid(car):
+  return
+ var upgrades: Dictionary = save_data.get("upgrades",{})
+ var engine_level := int(upgrades.get("engine",0))
+ var turbo_level := int(upgrades.get("turbo",0))
+ var gearbox_level := int(upgrades.get("gearbox",0))
+ var suspension_level := int(upgrades.get("suspension",0))
+ var brake_level := int(upgrades.get("brakes",0))
+ var steering_level := int(upgrades.get("steering",0))
+ car.set("acceleration",1450.0 + engine_level * 180.0 + turbo_level * 240.0)
+ car.set("nitro_force",900.0 + turbo_level * 150.0)
+ car.set("max_speed",38.0 + gearbox_level * 2.2)
+ car.set("braking_force",32.0 + brake_level * 4.0)
+ car.set("steering_limit",0.48 + steering_level * 0.025)
+ for child in car.get_children():
+  if child is VehicleWheel3D:
+   child.suspension_stiffness = 28.0 + suspension_level * 5.0
+   child.damping_compression = 4.2 + suspension_level * 0.35
+   child.damping_relaxation = 5.0 + suspension_level * 0.35
+
+func _purchase_upgrade(key: String, cost: int, info_label: Label) -> void:
+ if Economy.upgrade(save_data,key,cost):
+  SaveScript.save_data(save_data)
+  _apply_vehicle_upgrades()
+  _update_money()
+  info_label.text = "ارتقای %s با موفقیت اعمال شد." % key
+ else:
+  info_label.text = "پول کافی نیست."
 func _open_garage() -> void:
  var win := Window.new()
  win.title = "گاراژ و تیونینگ"
- win.size = Vector2i(430,560)
+ var screen_size := get_viewport().get_visible_rect().size
+ win.size = Vector2i(int(minf(440.0,screen_size.x-20.0)),int(minf(620.0,screen_size.y-20.0)))
  win.transient = true
  win.exclusive = true
+ var garage_scroll := ScrollContainer.new()
+ garage_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+ garage_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+ win.add_child(garage_scroll)
  var layout := VBoxContainer.new()
+ layout.size_flags_horizontal = Control.SIZE_EXPAND_FILL
  layout.add_theme_constant_override("separation",10)
- win.add_child(layout)
+ garage_scroll.add_child(layout)
  var heading := Label.new()
  heading.text = "گاراژ — پیکان ۱۳۵۷"
  heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -838,17 +874,28 @@ func _open_garage() -> void:
  layout.add_child(paint)
  var engine := Button.new()
  engine.text = "ارتقای موتور — ۵۰۰ پول"
- engine.pressed.connect(func():
-  if Economy.upgrade(save_data,"engine",500):
-   SaveScript.save_data(save_data)
-   _update_money()
-   info_label.text = "ارتقای موتور ثبت شد."
-   if is_instance_valid(car):
-    car.set("acceleration",float(car.get("acceleration"))+1.5)
-  else:
-   info_label.text = "پول کافی نیست."
- )
+ engine.pressed.connect(func(): _purchase_upgrade("engine",500,info_label))
  layout.add_child(engine)
+ var turbo := Button.new()
+ turbo.text = "توربو — ۷۰۰ پول"
+ turbo.pressed.connect(func(): _purchase_upgrade("turbo",700,info_label))
+ layout.add_child(turbo)
+ var gearbox := Button.new()
+ gearbox.text = "گیربکس — ۹۰۰ پول"
+ gearbox.pressed.connect(func(): _purchase_upgrade("gearbox",900,info_label))
+ layout.add_child(gearbox)
+ var suspension := Button.new()
+ suspension.text = "سیستم تعلیق — ۶۰۰ پول"
+ suspension.pressed.connect(func(): _purchase_upgrade("suspension",600,info_label))
+ layout.add_child(suspension)
+ var brakes := Button.new()
+ brakes.text = "ترمز — ۴۵۰ پول"
+ brakes.pressed.connect(func(): _purchase_upgrade("brakes",450,info_label))
+ layout.add_child(brakes)
+ var steering := Button.new()
+ steering.text = "فرمان‌پذیری — ۴۰۰ پول"
+ steering.pressed.connect(func(): _purchase_upgrade("steering",400,info_label))
+ layout.add_child(steering)
  var close := Button.new()
  close.text = "بستن"
  close.pressed.connect(func():
