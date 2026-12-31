@@ -22,6 +22,6 @@ jobs:
       - name: Run performance telemetry smoke test
         run: godot --headless --path . --script res://tests/test_performance_telemetry.gd
       - name: Run OSM chunk streaming regression test
-        run: godot --headless --path . --script res://tests/test_osm_chunk_streaming.gd
+        run: timeout 45s godot --headless --path . --script res://tests/test_osm_chunk_streaming.gd
       - name: Validate startup
         run: timeout 20s godot --headless --path . --quit-after 3
