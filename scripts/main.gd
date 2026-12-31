@@ -936,11 +936,16 @@ func _open_dealership() -> void:
  buy_button.pressed.connect(func():
   var id: String = ids[choices.selected]
   if Economy.buy(save_data,id):
+   if id != "peykan_1357":
+    save_data["selected_vehicle"] = "peykan_1357"
    SaveScript.save_data(save_data)
    _update_money()
-   if is_instance_valid(car_body_mesh):
+   if is_instance_valid(car_body_mesh) and car_body_mesh.material_override is StandardMaterial3D:
     (car_body_mesh.material_override as StandardMaterial3D).albedo_color = Economy.selected_color(save_data)
-   info.text = "خودروی %s انتخاب شد." % Economy.CATALOG[id]["name"]
+   if id == "peykan_1357":
+    info.text = "پیکان ۱۳۵۷ خودروی فعال است."
+   else:
+    info.text = "خودروی %s خریداری و ذخیره شد؛ مدل سه‌بعدی اختصاصی آن هنوز آماده نیست و پیکان فعلاً فعال می‌ماند." % Economy.CATALOG[id]["name"]
   else:
    info.text = "اعتبار کافی نیست."
  )
