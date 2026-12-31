@@ -27,8 +27,8 @@ func _ready() -> void:
  save_data = SaveScript.load_data()
  _build_environment()
  _build_city_block()
- _load_osm_city()
  _build_car()
+ _load_osm_city()
  _build_camera()
  _build_hud()
  _update_money()
@@ -262,6 +262,7 @@ func _load_osm_city() -> void:
  city.map_loaded.connect(func(roads: int, buildings: int):
   status_label.text = "دادهٔ OSM تهران: %d قطعه خیابان، %d ساختمان" % [roads,buildings]
  )
+ city.set_target(car)
  city.fetch_tehran()
 
 func _next_weather() -> void:

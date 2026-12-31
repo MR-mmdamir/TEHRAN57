@@ -4,10 +4,11 @@ signal map_loaded(road_segments: int, buildings: int)
 
 @export var center_lat := 35.6892
 @export var center_lon := 51.3890
-# حدود اولیه بزرگ‌تر از نمونه قبلی است؛ برای جلوگیری از فشار بیش از حد،
-# تعداد ساختمان‌های ساخته‌شده محدود می‌ماند.
 @export var radius_degrees := 0.02
 @export var max_buildings := 1600
+@export var chunk_size := 192.0
+@export var chunk_radius := 2
+@export var refresh_interval := 0.35
 
 const CACHE_PATH := "user://tehran57_osm_cache.json"
 const OVERPASS_URL := "https://overpass-api.de/api/interpreter?data="
@@ -15,6 +16,13 @@ const OVERPASS_URL := "https://overpass-api.de/api/interpreter?data="
 var request_node: HTTPRequest
 var road_material: StandardMaterial3D
 var building_materials: Array[StandardMaterial3D] = []
+var target: Node3D
+var chunk_records: Dictionary = {}
+var loaded_chunks: Dictionary = {}
+var refresh_clock := 0.0
+var last_center_chunk := Vector2i(999999, 999999)
+var total_road_segments := 0
+var total_buildings := 0
 
 func _ready() -> void:
  road_material = StandardMaterial3D.new()
@@ -30,6 +38,22 @@ func _ready() -> void:
  request_node.max_redirects = 4
  add_child(request_node)
  request_node.request_completed.connect(_on_request_completed)
+
+func set_target(node: Node3D) -> void:
+ target = node
+ _refresh_chunks(true)
+
+func _process(delta: float) -> void:
+ if not is_instance_valid(target) or chunk_records.is_empty():
+  return
+ refresh_clock += delta
+ if refresh_clock < refresh_interval:
+  return
+ refresh_clock = 0.0
+ var local_pos := to_local(target.global_position)
+ var center := Vector2i(floori(local_pos.x / chunk_size), floori(local_pos.z / chunk_size))
+ if center != last_center_chunk:
+  _refresh_chunks(false)
 
 func fetch_tehran() -> void:
  var south := center_lat - radius_degrees
@@ -57,7 +81,7 @@ func _on_request_completed(result: int, response_code: int, _headers: PackedStri
  var cache := FileAccess.open(CACHE_PATH, FileAccess.WRITE)
  if cache != null:
   cache.store_string(raw)
- _build_from_data(parsed)
+ _build_records(parsed)
 
 func _load_cached_data() -> void:
  if not FileAccess.file_exists(CACHE_PATH):
@@ -73,76 +97,126 @@ func _load_cached_data() -> void:
   push_warning("فایل حافظه محلی نقشه خراب یا ناقص است.")
   map_loaded.emit(0,0)
   return
- _build_from_data(parsed)
-
-func _build_from_data(data: Dictionary) -> void:
- var roads := 0
- var buildings := 0
- for element in data["elements"]:
-  if not element is Dictionary or not element.has("geometry"):
-   continue
-  var points: Array = element["geometry"]
-  var tags: Dictionary = element.get("tags",{})
-  if tags.has("highway") and points.size() >= 2:
-   _add_road(points,str(tags["highway"]))
-   roads += points.size()-1
-  elif tags.has("building") and points.size() >= 3 and buildings < max_buildings:
-   _add_building(points,tags)
-   buildings += 1
- map_loaded.emit(roads,buildings)
+ _build_records(parsed)
 
 func _local(lat: float, lon: float) -> Vector3:
  var x := (lon-center_lon)*111320.0*cos(deg_to_rad(center_lat))
  var z := -(lat-center_lat)*111320.0
  return Vector3(x,0,z)
 
-func _add_road(points: Array, highway: String) -> void:
- var width := 5.5
- if highway in ["motorway","trunk"]:
-  width = 11.0
- elif highway in ["primary","secondary"]:
-  width = 8.0
- elif highway in ["service","residential","living_street"]:
-  width = 4.2
- for i in range(points.size()-1):
-  var a: Dictionary = points[i]
-  var b: Dictionary = points[i+1]
-  var pa := _local(float(a["lat"]),float(a["lon"]))
-  var pb := _local(float(b["lat"]),float(b["lon"]))
-  var delta := pb-pa
-  var length := delta.length()
-  if length < 1.0 or length > 250.0:
+func _chunk_for(position: Vector3) -> Vector2i:
+ return Vector2i(floori(position.x / chunk_size), floori(position.z / chunk_size))
+
+func _ensure_record(key: Vector2i) -> Dictionary:
+ if not chunk_records.has(key):
+  chunk_records[key] = {"roads": [], "buildings": []}
+ return chunk_records[key]
+
+func _build_records(data: Dictionary) -> void:
+ chunk_records.clear()
+ loaded_chunks.clear()
+ for child in get_children():
+  if child is Node3D and child.name.begins_with("Chunk_"):
+   child.queue_free()
+ total_road_segments = 0
+ total_buildings = 0
+ for element in data["elements"]:
+  if not element is Dictionary or not element.has("geometry"):
    continue
+  var points: Array = element["geometry"]
+  var tags: Dictionary = element.get("tags",{})
+  if tags.has("highway") and points.size() >= 2:
+   var width := 5.5
+   var highway := str(tags["highway"])
+   if highway in ["motorway","trunk"]:
+    width = 11.0
+   elif highway in ["primary","secondary"]:
+    width = 8.0
+   elif highway in ["service","residential","living_street"]:
+    width = 4.2
+   for i in range(points.size()-1):
+    var a: Dictionary = points[i]
+    var b: Dictionary = points[i+1]
+    var pa := _local(float(a["lat"]),float(a["lon"]))
+    var pb := _local(float(b["lat"]),float(b["lon"]))
+    var length := pa.distance_to(pb)
+    if length < 1.0 or length > 250.0:
+     continue
+    var key := _chunk_for((pa+pb)*0.5)
+    var record: Dictionary = _ensure_record(key)
+    record["roads"].append({"a":pa,"b":pb,"width":width})
+    total_road_segments += 1
+  elif tags.has("building") and points.size() >= 3 and total_buildings < max_buildings:
+   var min_x := INF
+   var max_x := -INF
+   var min_z := INF
+   var max_z := -INF
+   for point in points:
+    var p := _local(float(point["lat"]),float(point["lon"]))
+    min_x = minf(min_x,p.x)
+    max_x = maxf(max_x,p.x)
+    min_z = minf(min_z,p.z)
+    max_z = maxf(max_z,p.z)
+   var sx := maxf(4.0,max_x-min_x)
+   var sz := maxf(4.0,max_z-min_z)
+   if sx > 100.0 or sz > 100.0:
+    continue
+   var levels := int(tags.get("building:levels",3))
+   var height := clampf(float(tags.get("height",levels*3.2)),3.0,65.0)
+   var center := Vector3((min_x+max_x)*0.5,0,(min_z+max_z)*0.5)
+   var key := _chunk_for(center)
+   var record: Dictionary = _ensure_record(key)
+   record["buildings"].append({"size":Vector3(sx,height,sz),"position":Vector3(center.x,height*0.5,center.z),"material":abs(int((min_x+min_z)*0.1))%building_materials.size()})
+   total_buildings += 1
+ last_center_chunk = Vector2i(999999,999999)
+ _refresh_chunks(true)
+ map_loaded.emit(total_road_segments,total_buildings)
+
+func _refresh_chunks(force: bool) -> void:
+ if not is_instance_valid(target):
+  return
+ var local_pos := to_local(target.global_position)
+ var center := _chunk_for(local_pos)
+ if not force and center == last_center_chunk:
+  return
+ last_center_chunk = center
+ var wanted: Dictionary = {}
+ for x in range(center.x-chunk_radius,center.x+chunk_radius+1):
+  for z in range(center.y-chunk_radius,center.y+chunk_radius+1):
+   var key := Vector2i(x,z)
+   wanted[key] = true
+   if chunk_records.has(key) and not loaded_chunks.has(key):
+    _spawn_chunk(key)
+ for key in loaded_chunks.keys():
+  if not wanted.has(key):
+   var node: Node3D = loaded_chunks[key]
+   if is_instance_valid(node):
+    node.queue_free()
+   loaded_chunks.erase(key)
+
+func _spawn_chunk(key: Vector2i) -> void:
+ var records: Dictionary = chunk_records[key]
+ var chunk := Node3D.new()
+ chunk.name = "Chunk_%d_%d" % [key.x,key.y]
+ add_child(chunk)
+ loaded_chunks[key] = chunk
+ for road_data in records["roads"]:
+  var a: Vector3 = road_data["a"]
+  var b: Vector3 = road_data["b"]
+  var delta := b-a
   var mesh := BoxMesh.new()
-  mesh.size = Vector3(width,0.12,length)
+  mesh.size = Vector3(float(road_data["width"]),0.12,delta.length())
   var road := MeshInstance3D.new()
   road.mesh = mesh
   road.material_override = road_material
-  road.position = (pa+pb)*0.5+Vector3.UP*0.04
+  road.position = (a+b)*0.5+Vector3.UP*0.04
   road.rotation.y = atan2(delta.x,delta.z)
-  add_child(road)
-
-func _add_building(points: Array, tags: Dictionary) -> void:
- var min_x := INF
- var max_x := -INF
- var min_z := INF
- var max_z := -INF
- for point in points:
-  var p := _local(float(point["lat"]),float(point["lon"]))
-  min_x = minf(min_x,p.x)
-  max_x = maxf(max_x,p.x)
-  min_z = minf(min_z,p.z)
-  max_z = maxf(max_z,p.z)
- var sx := maxf(4.0,max_x-min_x)
- var sz := maxf(4.0,max_z-min_z)
- if sx > 100.0 or sz > 100.0:
-  return
- var levels := int(tags.get("building:levels",3))
- var height := clampf(float(tags.get("height",levels*3.2)),3.0,65.0)
- var mesh := BoxMesh.new()
- mesh.size = Vector3(sx,height,sz)
- var building := MeshInstance3D.new()
- building.mesh = mesh
- building.material_override = building_materials[abs(int((min_x+min_z)*0.1))%building_materials.size()]
- building.position = Vector3((min_x+max_x)*0.5,height*0.5,(min_z+max_z)*0.5)
- add_child(building)
+  chunk.add_child(road)
+ for building_data in records["buildings"]:
+  var mesh := BoxMesh.new()
+  mesh.size = building_data["size"]
+  var building := MeshInstance3D.new()
+  building.mesh = mesh
+  building.material_override = building_materials[int(building_data["material"])]
+  building.position = building_data["position"]
+  chunk.add_child(building)
