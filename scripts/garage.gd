@@ -13,6 +13,7 @@ var preview_distance := 7.4
 var info_label: Label
 var balance_label: Label
 var dragging := false
+var auto_rotate := true
 
 func _ready() -> void:
  save_data = SaveScript.load_data()
@@ -20,7 +21,7 @@ func _ready() -> void:
  _build_layout()
 
 func _process(delta: float) -> void:
- if is_instance_valid(preview_root) and not dragging:
+ if is_instance_valid(preview_root) and not dragging and auto_rotate:
   preview_root.rotate_y(delta*0.08)
 
 func _build_layout() -> void:
@@ -125,6 +126,34 @@ func _build_layout() -> void:
  hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
  hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
  content.add_child(hint)
+ var view_row := HBoxContainer.new()
+ view_row.add_theme_constant_override("separation",6)
+ content.add_child(view_row)
+ _add_view_button(view_row,"جلو",0.0)
+ _add_view_button(view_row,"کنار",PI*0.5)
+ _add_view_button(view_row,"عقب",PI)
+ _add_view_button(view_row,"۳/۴", -0.65)
+ var zoom_row := HBoxContainer.new()
+ zoom_row.add_theme_constant_override("separation",8)
+ content.add_child(zoom_row)
+ var zoom_out := Button.new()
+ zoom_out.text = "− زوم"
+ zoom_out.custom_minimum_size = Vector2(0,42)
+ zoom_out.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+ zoom_out.pressed.connect(func():
+  preview_distance = minf(12.0,preview_distance+0.6)
+  _update_preview_camera()
+ )
+ zoom_row.add_child(zoom_out)
+ var zoom_in := Button.new()
+ zoom_in.text = "+ زوم"
+ zoom_in.custom_minimum_size = Vector2(0,42)
+ zoom_in.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+ zoom_in.pressed.connect(func():
+  preview_distance = maxf(4.2,preview_distance-0.6)
+  _update_preview_camera()
+ )
+ zoom_row.add_child(zoom_in)
  info_label = Label.new()
  info_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
  info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -162,6 +191,18 @@ func _build_layout() -> void:
  unavailable.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
  unavailable.add_theme_color_override("font_color",Color(0.9,0.72,0.46))
  content.add_child(unavailable)
+
+func _add_view_button(parent: Control, caption: String, angle: float) -> void:
+ var button := Button.new()
+ button.text = caption
+ button.custom_minimum_size = Vector2(0,42)
+ button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+ button.pressed.connect(func():
+  auto_rotate = false
+  if is_instance_valid(preview_root):
+   preview_root.rotation.y = angle
+ )
+ parent.add_child(button)
 
 func _update_preview_camera() -> void:
  if not is_instance_valid(preview_camera):
