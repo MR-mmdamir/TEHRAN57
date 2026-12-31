@@ -231,12 +231,28 @@ func _spawn_chunk(key: Vector2i) -> void:
   var delta := b-a
   var mesh := BoxMesh.new()
   mesh.size = Vector3(float(road_data["width"]),0.12,delta.length())
+  var road_center := (a+b)*0.5+Vector3.UP*0.04
+  var road_rotation := atan2(delta.x,delta.z)
   var road := MeshInstance3D.new()
+  road.name = "RoadSurface"
   road.mesh = mesh
   road.material_override = road_material
-  road.position = (a+b)*0.5+Vector3.UP*0.04
-  road.rotation.y = atan2(delta.x,delta.z)
+  road.position = road_center
+  road.rotation.y = road_rotation
   chunk.add_child(road)
+  # Every streamed road surface gets a matching static collision slab.
+  var road_body := StaticBody3D.new()
+  road_body.name = "RoadCollision"
+  road_body.collision_layer = 1
+  road_body.collision_mask = 0
+  road_body.position = road_center
+  road_body.rotation.y = road_rotation
+  var road_collision := CollisionShape3D.new()
+  var road_shape := BoxShape3D.new()
+  road_shape.size = mesh.size
+  road_collision.shape = road_shape
+  road_body.add_child(road_collision)
+  chunk.add_child(road_body)
  for building_data in records["buildings"]:
   var mesh := BoxMesh.new()
   mesh.size = building_data["size"]
