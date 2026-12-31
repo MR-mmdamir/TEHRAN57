@@ -43,7 +43,16 @@ func set_wet_weather(intensity: float) -> void:
  _refresh_wheel_grip()
 
 func set_tire_grip_upgrade(level: int) -> void:
- tire_grip_bonus = clampf(float(level), 0.0, 5.0) * 0.18
+ var safe_level := clampi(level, 0, 5)
+ tire_grip_bonus = float(safe_level) * 0.18
+ for child in get_children():
+  if child is VehicleWheel3D:
+   child.wheel_radius = 0.36 + float(safe_level) * 0.008
+   for wheel_part in child.get_children():
+    if wheel_part is MeshInstance3D and wheel_part.name == "WheelTire" and wheel_part.mesh is CylinderMesh:
+     var tire_mesh := wheel_part.mesh as CylinderMesh
+     tire_mesh.top_radius = child.wheel_radius
+     tire_mesh.bottom_radius = child.wheel_radius
  _refresh_wheel_grip()
 
 func _refresh_wheel_grip() -> void:
