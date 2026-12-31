@@ -19,6 +19,8 @@ var driving_mode_index := 0
 var weather_modes := ["آفتابی","ابری","بارانی","مه‌آلود","شب"]
 var weather_index := 0
 var car_body_mesh: MeshInstance3D
+var rain_particles: GPUParticles3D
+var sun_light: DirectionalLight3D
 func _ready() -> void:
  save_data = SaveScript.load_data()
  _build_environment()
@@ -31,6 +33,8 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
  if is_instance_valid(car):
   speed_label.text = "سرعت: %d km/h" % int(car.linear_velocity.length() * 3.6)
+  if is_instance_valid(rain_particles):
+   rain_particles.global_position = car.global_position + Vector3(0,12,0)
 func _mat(color: Color, roughness := 0.85) -> StandardMaterial3D:
  var m := StandardMaterial3D.new()
  m.albedo_color = color
@@ -67,11 +71,32 @@ func _build_environment() -> void:
  resource.tonemap_mode = Environment.TONE_MAPPER_FILMIC
  env.environment = resource
  add_child(env)
- var sun := DirectionalLight3D.new()
- sun.rotation_degrees = Vector3(-48, -32, 0)
- sun.light_energy = 1.15
- sun.shadow_enabled = true
- add_child(sun)
+ sun_light = DirectionalLight3D.new()
+ sun_light.rotation_degrees = Vector3(-48, -32, 0)
+ sun_light.light_energy = 1.15
+ sun_light.shadow_enabled = true
+ add_child(sun_light)
+ rain_particles = GPUParticles3D.new()
+ rain_particles.name = "RainParticles"
+ rain_particles.amount = 650
+ rain_particles.lifetime = 1.25
+ rain_particles.emitting = false
+ rain_particles.visibility_aabb = AABB(Vector3(-24,-2,-24),Vector3(48,28,48))
+ var rain_process := ParticleProcessMaterial.new()
+ rain_process.direction = Vector3(0,-1,0)
+ rain_process.spread = 4.0
+ rain_process.initial_velocity_min = 18.0
+ rain_process.initial_velocity_max = 25.0
+ rain_process.gravity = Vector3(0,-9.8,0)
+ rain_particles.process_material = rain_process
+ var rain_mesh := QuadMesh.new()
+ rain_mesh.size = Vector2(0.025,0.42)
+ var rain_mat := StandardMaterial3D.new()
+ rain_mat.albedo_color = Color(0.65,0.76,0.9,0.55)
+ rain_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+ rain_mesh.material = rain_mat
+ rain_particles.draw_pass_1 = rain_mesh
+ add_child(rain_particles)
 func _build_city_block() -> void:
  var asphalt := _mat(Color(0.12, 0.14, 0.15), 0.98)
  var concrete := _mat(Color(0.48, 0.47, 0.43))
@@ -237,19 +262,35 @@ func _next_weather() -> void:
  match weather_index:
   0:
    environment_resource.background_mode = Environment.BG_SKY
+   environment_resource.fog_enabled = false
+   rain_particles.emitting = false
+   sun_light.light_energy = 1.15
    environment_resource.ambient_light_energy = 0.8
    environment_resource.tonemap_exposure = 1.0
   1:
+   rain_particles.emitting = false
+   environment_resource.fog_enabled = false
+   sun_light.light_energy = 0.75
    environment_resource.ambient_light_energy = 0.55
    environment_resource.tonemap_exposure = 0.9
   2:
+   rain_particles.emitting = true
+   environment_resource.fog_enabled = false
+   sun_light.light_energy = 0.45
    environment_resource.ambient_light_energy = 0.38
    environment_resource.tonemap_exposure = 0.78
   3:
+   rain_particles.emitting = false
+   environment_resource.fog_enabled = true
+   environment_resource.fog_density = 0.025
+   sun_light.light_energy = 0.28
    environment_resource.background_mode = Environment.BG_COLOR
    environment_resource.background_color = Color(0.55,0.58,0.6)
    environment_resource.ambient_light_energy = 0.35
   4:
+   rain_particles.emitting = false
+   environment_resource.fog_enabled = false
+   sun_light.light_energy = 0.08
    environment_resource.background_mode = Environment.BG_COLOR
    environment_resource.background_color = Color(0.025,0.035,0.07)
    environment_resource.ambient_light_energy = 0.12
