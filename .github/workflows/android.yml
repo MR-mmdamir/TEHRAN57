@@ -31,6 +31,8 @@ jobs:
         run: timeout 45s godot --headless --path . --script res://tests/test_osm_chunk_streaming.gd
       - name: Run procedural urban details and collision regression test
         run: timeout 30s godot --headless --path . --script res://tests/test_urban_details.gd
+      - name: Run source-attributed historic GeoJSON loader regression test
+        run: godot --headless --path . --script res://tests/test_historic_geojson_loader.gd
       - name: Run offline historic Bazaar and Arg district map regression test
         run: timeout 60s godot --headless --path . --script res://tests/test_historic_bazaar_map.gd
       - name: Run vehicle ground collision and driving stability integration test
