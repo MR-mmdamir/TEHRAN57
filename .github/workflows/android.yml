@@ -166,7 +166,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p build
-          godot --headless --path . --export-debug "Android" build/TEHRAN57-debug.apk
+          godot --headless --verbose --path . --export-debug "Android" build/TEHRAN57-debug.apk 2>&1 | tee build/export-debug.log
           test -s build/TEHRAN57-debug.apk
           file build/TEHRAN57-debug.apk
           unzip -tq build/TEHRAN57-debug.apk
