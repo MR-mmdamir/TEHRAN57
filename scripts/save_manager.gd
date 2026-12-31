@@ -32,7 +32,12 @@ static func _default_data() -> Dictionary:
   "mission_elapsed_s": 0.0,
   "collision_free_run_id": 0,
   "collision_free_distance_m": 0.0,
-  "collision_free_milestones": 0
+  "collision_free_milestones": 0,
+  "graphics_quality": 1,
+  "camera_distance_scale": 1.0,
+  "camera_height_offset": 0.0,
+  "weather_index": 0,
+  "day_phase": 1
  }
 
 static func _migrate(data: Dictionary) -> void:
