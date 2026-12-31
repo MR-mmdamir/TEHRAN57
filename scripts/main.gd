@@ -766,10 +766,10 @@ func _open_garage() -> void:
    preview_wheel.material_override = _mat(Color(0.025,0.025,0.028),0.9)
    garage_preview_root.add_child(preview_wheel)
  var preview_camera := Camera3D.new()
+ preview_viewport.add_child(preview_camera)
  preview_camera.position = Vector3(4.8,2.8,5.8)
  preview_camera.look_at(Vector3(0,0.95,0),Vector3.UP)
  preview_camera.current = true
- preview_viewport.add_child(preview_camera)
  var preview_light := DirectionalLight3D.new()
  preview_light.rotation_degrees = Vector3(-42,-28,0)
  preview_light.light_energy = 1.4
