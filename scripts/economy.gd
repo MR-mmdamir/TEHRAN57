@@ -7,6 +7,8 @@ const CATALOG := {
  "cadillac_1978":{"name":"کادیلاک سویل","price":16000,"color":Color(0.22,0.35,0.25),"power":1.42}
 }
 static func _has_transaction(data: Dictionary, transaction_id: String) -> bool:
+ if transaction_id in data.get("processed_transaction_ids", []):
+  return true
  for entry in data.get("transactions", []):
   if str(entry.get("id", "")) == transaction_id:
    return true
@@ -17,6 +19,9 @@ static func add_income(data: Dictionary, amount: int, source: String, transactio
   return false
  data["credits"] = int(data.get("credits", 0)) + amount
  data["income_total"] = int(data.get("income_total", 0)) + amount
+ var processed: Array = data.get("processed_transaction_ids", [])
+ processed.append(transaction_id)
+ data["processed_transaction_ids"] = processed
  var transactions: Array = data.get("transactions", [])
  transactions.append({"id":transaction_id,"type":"income","amount":amount,"source":source,"timestamp":Time.get_unix_time_from_system()})
  if transactions.size() > 500:
@@ -29,6 +34,9 @@ static func _add_expense(data: Dictionary, amount: int, source: String, transact
   return false
  data["credits"] = int(data.get("credits", 0)) - amount
  data["expense_total"] = int(data.get("expense_total", 0)) + amount
+ var processed: Array = data.get("processed_transaction_ids", [])
+ processed.append(transaction_id)
+ data["processed_transaction_ids"] = processed
  var transactions: Array = data.get("transactions", [])
  transactions.append({"id":transaction_id,"type":"expense","amount":amount,"source":source,"timestamp":Time.get_unix_time_from_system()})
  if transactions.size() > 500:
