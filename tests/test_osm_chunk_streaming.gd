@@ -3,25 +3,45 @@ extends SceneTree
 const OSMCity = preload("res://scripts/osm_city.gd")
 
 func _initialize() -> void:
+ call_deferred("_run_test")
+
+func _run_test() -> void:
+ await process_frame
  var target := Node3D.new()
  root.add_child(target)
  var city := Node3D.new()
  city.set_script(OSMCity)
  root.add_child(city)
+ await process_frame
  city.set_target(target)
  var elements := [
   {"tags":{"highway":"residential"},"geometry":[{"lat":35.6892,"lon":51.3890},{"lat":35.6892,"lon":51.38902}]},
   {"tags":{"building":"yes","building:levels":"2"},"geometry":[{"lat":35.6892,"lon":51.3890},{"lat":35.6892,"lon":51.38904},{"lat":35.68924,"lon":51.38904},{"lat":35.6892,"lon":51.3890}]}
  ]
  city._build_records({"elements":elements})
- assert(city.total_road_segments == 1)
- assert(city.total_buildings == 1)
- assert(city.loaded_chunks.size() == 1)
+ if city.total_road_segments != 1:
+  push_error("Expected 1 road segment, got %d" % city.total_road_segments)
+  quit(1)
+  return
+ if city.total_buildings != 1:
+  push_error("Expected 1 building, got %d" % city.total_buildings)
+  quit(1)
+  return
+ if city.loaded_chunks.size() != 1:
+  push_error("Expected 1 loaded chunk near target, got %d" % city.loaded_chunks.size())
+  quit(1)
+  return
  target.position = Vector3(700,0,0)
  city._process(0.5)
- assert(city.loaded_chunks.is_empty())
+ if not city.loaded_chunks.is_empty():
+  push_error("Chunks outside streaming radius were not unloaded")
+  quit(1)
+  return
  target.position = Vector3.ZERO
  city._process(0.5)
- assert(city.loaded_chunks.size() == 1)
+ if city.loaded_chunks.size() != 1:
+  push_error("Nearby chunk did not reload")
+  quit(1)
+  return
  print("OSM_CHUNK_STREAMING_SMOKE_OK")
- quit()
+ quit(0)
