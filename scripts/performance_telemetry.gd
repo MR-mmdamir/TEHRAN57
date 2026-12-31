@@ -42,6 +42,9 @@ func sample(delta: float) -> void:
  sample_elapsed = 0.0
  frame_ms_max = 0.0
 
+func record_event(name: String, value: String) -> void:
+ _write_event("%s,%s" % [name,value])
+
 func _write_event(value: String) -> void:
  if log_file == null:
   return

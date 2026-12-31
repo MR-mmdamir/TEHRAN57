@@ -272,6 +272,8 @@ func _load_osm_city() -> void:
  add_child(city)
  city.map_loaded.connect(func(roads: int, buildings: int):
   status_label.text = "دادهٔ OSM تهران: %d قطعه خیابان، %d ساختمان" % [roads,buildings]
+  if is_instance_valid(performance_telemetry):
+   performance_telemetry.record_event("osm_map_loaded", "roads=%d buildings=%d" % [roads,buildings])
  )
  city.set_target(car)
  city.fetch_tehran()
