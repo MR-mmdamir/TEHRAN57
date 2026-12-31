@@ -35,6 +35,7 @@ var wind_playback: AudioStreamGeneratorPlayback
 var wind_rng := RandomNumberGenerator.new()
 var wind_filter := 0.0
 var asphalt_material: StandardMaterial3D
+var speed_blur_material: ShaderMaterial
 var city_streamer: Node3D
 var camera_distance_scale := 1.0
 var camera_height_offset := 0.0
