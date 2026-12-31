@@ -43,10 +43,11 @@ func _process(delta: float) -> void:
   speed_label.text = "سرعت: %d km/h" % int(car.linear_velocity.length() * 3.6)
   if is_instance_valid(rain_particles):
    rain_particles.global_position = car.global_position + Vector3(0,12,0)
-func _mat(color: Color, roughness := 0.85) -> StandardMaterial3D:
+func _mat(color: Color, roughness := 0.85, metallic := 0.0) -> StandardMaterial3D:
  var m := StandardMaterial3D.new()
  m.albedo_color = color
  m.roughness = roughness
+ m.metallic = metallic
  return m
 func _box(parent: Node3D, size: Vector3, pos: Vector3, material: Material, collision := true) -> MeshInstance3D:
  var mesh := BoxMesh.new()
@@ -182,7 +183,7 @@ func _update_camera(delta: float = 1.0) -> void:
  if not is_instance_valid(follow_camera) or not is_instance_valid(car):
   return
  var offsets := [Vector3(0,4.4,8.5),Vector3(0,3.0,5.2),Vector3(0,7.0,13.0),Vector3(0,1.9,-1.0),Vector3(0,1.35,0.2),Vector3(0,0.8,-2.6),Vector3(5,5,7)]
- var desired_position := car.global_position + car.global_transform.basis * offsets[camera_index]
+ var desired_position: Vector3 = car.global_position + car.global_transform.basis * offsets[camera_index]
  var look_target := car.global_position + Vector3.UP
  var desired_basis := Basis.looking_at(look_target - desired_position, Vector3.UP)
  var desired_transform := Transform3D(desired_basis, desired_position)
