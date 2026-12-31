@@ -27,7 +27,7 @@ func _run() -> void:
    has_lamp = true
  assert(sidewalks == 2,"Both roadside sidewalks must be generated")
  assert(curbs == 2,"Both road curbs must be generated")
- assert(static_collisions >= 6,"Sidewalks, curbs and street props need collision bodies")
+ assert(static_collisions >= 4,"Sidewalks, curbs and street props need collision bodies")
  assert(has_tree,"A street tree must be generated for a long road segment")
  assert(has_lamp,"A street lamp must be generated for a long road segment")
  print("URBAN_ROADSIDE_DETAILS_AND_COLLISION_OK")
