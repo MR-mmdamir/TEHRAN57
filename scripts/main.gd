@@ -56,11 +56,15 @@ var performance_telemetry: RefCounted
 func _ready() -> void:
  save_data = SaveScript.load_data()
  graphics_quality = clampi(int(save_data.get("graphics_quality",1)),0,2)
+ day_phase = clampi(int(save_data.get("day_phase",1)),0,3)
+ var saved_weather := clampi(int(save_data.get("weather_index",0)),0,weather_modes.size()-1)
+ weather_index = (saved_weather - 1 + weather_modes.size()) % weather_modes.size()
  camera_distance_scale = clampf(float(save_data.get("camera_distance_scale",1.0)),0.65,1.5)
  camera_height_offset = clampf(float(save_data.get("camera_height_offset",0.0)),-0.8,1.4)
  _build_environment()
  _build_city_block()
  _build_car()
+ _apply_time_of_day()
  _build_engine_audio()
  _build_wind_audio()
  _apply_vehicle_upgrades()
@@ -72,6 +76,7 @@ func _ready() -> void:
  _load_osm_city()
  _build_camera()
  _build_hud()
+ _next_weather()
  _build_main_menu()
  _update_money()
  _apply_graphics_quality()
@@ -671,14 +676,17 @@ func _menu_cycle_weather() -> void:
 
 func _cycle_time_of_day() -> void:
  day_phase = (day_phase + 1) % 4
+ _apply_time_of_day()
+ save_data["day_phase"] = day_phase
+ SaveScript.save_data(save_data)
+
+func _apply_time_of_day() -> void:
  var rotations := [-24.0,-4.0,18.0,48.0]
  var energies := [0.22,1.0,0.72,0.42]
  sun_light.rotation_degrees.x = rotations[day_phase]
  sun_light.light_energy = energies[day_phase]
  environment_resource.ambient_light_energy = [0.24,0.85,0.58,0.34][day_phase]
  _update_vehicle_lights()
- if is_instance_valid(menu_status_label):
-  menu_status_label.text = ["شب","ظهر","غروب","طلوع"][day_phase]
 
 func _show_player_info() -> void:
  var distance_km := float(save_data.get("total_distance_m",0.0)) / 1000.0
@@ -890,6 +898,8 @@ func _next_weather() -> void:
    environment_resource.background_color = Color(0.025,0.035,0.07)
    environment_resource.ambient_light_energy = 0.12
  _update_vehicle_lights()
+ save_data["weather_index"] = weather_index
+ SaveScript.save_data(save_data)
  status_label.text = "آب‌وهوا: " + weather_modes[weather_index]
 
 func _next_driving_mode() -> void:
