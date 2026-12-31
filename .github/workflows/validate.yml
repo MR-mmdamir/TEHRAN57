@@ -26,7 +26,7 @@ jobs:
       - name: Run OSM chunk streaming regression test
         run: timeout 45s godot --headless --path . --script res://tests/test_osm_chunk_streaming.gd
       - name: Run gearbox and nitro control regression test
-        run: godot --headless --path . --script res://tests/test_vehicle_transmission.gd
+        run: timeout 30s godot --headless --path . --script res://tests/test_vehicle_transmission.gd
       - name: Run Peykan model assembly smoke test
         run: godot --headless --path . --script res://tests/test_vehicle_model.gd
       - name: Run all seven camera mode smoke tests
