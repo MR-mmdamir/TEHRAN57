@@ -83,7 +83,6 @@ func _ready() -> void:
  _build_camera()
  _build_hud()
  _next_weather()
- _build_main_menu()
  _update_money()
  _apply_graphics_quality()
  performance_telemetry = PerformanceTelemetry.new()
@@ -741,10 +740,9 @@ func _hide_main_menu() -> void:
  get_tree().paused = false
 
 func _show_main_menu() -> void:
- if is_instance_valid(main_menu_root):
-  main_menu_root.visible = true
-  menu_status_label.text = "پول: %d" % int(save_data.get("credits",0))
- get_tree().paused = true
+ get_tree().paused = false
+ SaveScript.save_data(save_data)
+ get_tree().change_scene_to_file("res://scenes/menu.tscn")
 
 func _menu_open_dealership() -> void:
  _hide_main_menu()
@@ -1061,53 +1059,8 @@ func _next_driving_mode() -> void:
  status_label.text = "حالت رانندگی: " + driving_modes[driving_mode_index]
 
 func _open_dealership() -> void:
- var win := Window.new()
- win.title = "نمایشگاه خودرو"
- win.size = Vector2i(430,360)
- win.transient = true
- win.exclusive = true
- var layout := VBoxContainer.new()
- layout.add_theme_constant_override("separation",10)
- win.add_child(layout)
- var heading := Label.new()
- heading.text = "خودروی موردنظر را انتخاب یا خریداری کن"
- layout.add_child(heading)
- var choices := OptionButton.new()
- var ids: Array = Economy.CATALOG.keys()
- for id in ids:
-  var item: Dictionary = Economy.CATALOG[id]
-  choices.add_item("%s — %d اعتبار" % [item["name"],item["price"]])
- choices.select(maxi(0,ids.find(str(save_data.get("selected_vehicle","peykan_1357")))))
- layout.add_child(choices)
- var info := Label.new()
- info.text = "پیکان ۱۳۵۷ تنها خودروی رایگان است. برای خرید خودروهای دیگر اعتبار بازی لازم است."
- info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
- layout.add_child(info)
- var buy_button := Button.new()
- buy_button.text = "خرید / انتخاب خودرو"
- buy_button.pressed.connect(func():
-  var id: String = ids[choices.selected]
-  if Economy.buy(save_data,id):
-   if id != "peykan_1357":
-    save_data["selected_vehicle"] = "peykan_1357"
-   SaveScript.save_data(save_data)
-   _update_money()
-   if is_instance_valid(car_body_mesh) and car_body_mesh.material_override is StandardMaterial3D:
-    (car_body_mesh.material_override as StandardMaterial3D).albedo_color = Economy.selected_color(save_data)
-   if id == "peykan_1357":
-    info.text = "پیکان ۱۳۵۷ خودروی فعال است."
-   else:
-    info.text = "خودروی %s خریداری و ذخیره شد؛ مدل سه‌بعدی اختصاصی آن هنوز آماده نیست و پیکان فعلاً فعال می‌ماند." % Economy.CATALOG[id]["name"]
-  else:
-   info.text = "اعتبار کافی نیست."
- )
- layout.add_child(buy_button)
- var close := Button.new()
- close.text = "بستن"
- close.pressed.connect(win.queue_free)
- layout.add_child(close)
- hud.add_child(win)
- win.popup_centered()
+ _open_garage()
+
 
 func _apply_vehicle_upgrades() -> void:
  if not is_instance_valid(car):
@@ -1152,129 +1105,10 @@ func _purchase_upgrade(key: String, cost: int, info_label: Label) -> void:
  else:
   info_label.text = "پول کافی نیست."
 func _open_garage() -> void:
- var win := Window.new()
- win.title = "گاراژ و تیونینگ"
- var screen_size := get_viewport().get_visible_rect().size
- win.size = Vector2i(int(minf(440.0,screen_size.x-20.0)),int(minf(620.0,screen_size.y-20.0)))
- win.transient = true
- win.exclusive = true
- var garage_scroll := ScrollContainer.new()
- garage_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
- garage_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
- win.add_child(garage_scroll)
- var layout := VBoxContainer.new()
- layout.size_flags_horizontal = Control.SIZE_EXPAND_FILL
- layout.add_theme_constant_override("separation",10)
- garage_scroll.add_child(layout)
- var heading := Label.new()
- heading.text = "گاراژ — پیکان ۱۳۵۷"
- heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
- layout.add_child(heading)
- var preview_container := SubViewportContainer.new()
- preview_container.custom_minimum_size = Vector2(390,245)
- preview_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
- var preview_viewport := SubViewport.new()
- preview_viewport.size = Vector2i(780,490)
- preview_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
- preview_viewport.own_world_3d = true
- preview_container.add_child(preview_viewport)
- layout.add_child(preview_container)
- garage_preview_root = Node3D.new()
- preview_viewport.add_child(garage_preview_root)
- garage_preview_body = PeykanModel.build(garage_preview_root,Economy.selected_color(save_data))
- for x in [-0.88,0.88]:
-  for z in [-1.35,1.35]:
-   var preview_wheel := MeshInstance3D.new()
-   var wheel_mesh := CylinderMesh.new()
-   wheel_mesh.top_radius = 0.36
-   wheel_mesh.bottom_radius = 0.36
-   wheel_mesh.height = 0.22
-   preview_wheel.mesh = wheel_mesh
-   preview_wheel.rotation_degrees.z = 90
-   preview_wheel.position = Vector3(x,0.36,z)
-   preview_wheel.material_override = _mat(Color(0.025,0.025,0.028),0.9)
-   garage_preview_root.add_child(preview_wheel)
-   _add_wheel_spokes(preview_wheel)
- var preview_camera := Camera3D.new()
- preview_viewport.add_child(preview_camera)
- preview_camera.position = Vector3(4.8,2.8,5.8)
- preview_camera.look_at(Vector3(0,0.95,0),Vector3.UP)
- preview_camera.current = true
- var preview_light := DirectionalLight3D.new()
- preview_light.rotation_degrees = Vector3(-42,-28,0)
- preview_light.light_energy = 1.4
- preview_viewport.add_child(preview_light)
- var info_label := Label.new()
- info_label.text = "پیکان ۱۳۵۷ — خودروی رایگان و فعال"
- info_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
- layout.add_child(info_label)
- var paint := Button.new()
- paint.text = "تغییر رنگ بدنه"
- paint.pressed.connect(func():
-  var palette := [Color(0.72,0.69,0.56),Color(0.12,0.24,0.52),Color(0.65,0.18,0.12),Color(0.12,0.12,0.13),Color(0.78,0.78,0.73)]
-  var current := Economy.selected_color(save_data)
-  var index := palette.find(current)
-  var next_color: Color = palette[(index + 1) % palette.size()]
-  Economy.set_color(save_data,next_color)
-  SaveScript.save_data(save_data)
-  if is_instance_valid(car_body_mesh) and car_body_mesh.material_override is StandardMaterial3D:
-   (car_body_mesh.material_override as StandardMaterial3D).albedo_color = next_color
-  if is_instance_valid(garage_preview_body) and garage_preview_body.material_override is StandardMaterial3D:
-   (garage_preview_body.material_override as StandardMaterial3D).albedo_color = next_color
- )
- layout.add_child(paint)
- var engine := Button.new()
- engine.text = "ارتقای موتور — ۵۰۰ پول"
- engine.pressed.connect(func(): _purchase_upgrade("engine",500,info_label))
- layout.add_child(engine)
- var turbo := Button.new()
- turbo.text = "توربو — ۷۰۰ پول"
- turbo.pressed.connect(func(): _purchase_upgrade("turbo",700,info_label))
- layout.add_child(turbo)
- var gearbox := Button.new()
- gearbox.text = "گیربکس — ۹۰۰ پول"
- gearbox.pressed.connect(func(): _purchase_upgrade("gearbox",900,info_label))
- layout.add_child(gearbox)
- var suspension := Button.new()
- suspension.text = "سیستم تعلیق — ۶۰۰ پول"
- suspension.pressed.connect(func(): _purchase_upgrade("suspension",600,info_label))
- layout.add_child(suspension)
- var brakes := Button.new()
- brakes.text = "ترمز — ۴۵۰ پول"
- brakes.pressed.connect(func(): _purchase_upgrade("brakes",450,info_label))
- layout.add_child(brakes)
- var steering := Button.new()
- steering.text = "فرمان‌پذیری — ۴۰۰ پول"
- steering.pressed.connect(func(): _purchase_upgrade("steering",400,info_label))
- layout.add_child(steering)
- var nitro_upgrade := Button.new()
- nitro_upgrade.text = "ارتقای مخزن و قدرت نیترو — ۸۰۰ پول"
- nitro_upgrade.pressed.connect(func(): _purchase_upgrade("nitro",800,info_label))
- layout.add_child(nitro_upgrade)
- var tires_upgrade := Button.new()
- tires_upgrade.text = "لاستیک و چسبندگی — ۶۵۰ پول"
- tires_upgrade.pressed.connect(func(): _purchase_upgrade("tires",650,info_label))
- layout.add_child(tires_upgrade)
- var rims_upgrade := Button.new()
- rims_upgrade.text = "رینگ اسپرت — ۵۵۰ پول"
- rims_upgrade.pressed.connect(func(): _purchase_upgrade("rims",550,info_label))
- layout.add_child(rims_upgrade)
- var close := Button.new()
- close.text = "بستن"
- close.pressed.connect(func():
-  if is_instance_valid(garage_preview_root):
-   garage_preview_root = null
-   garage_preview_body = null
-  win.queue_free()
- )
- layout.add_child(close)
- win.close_requested.connect(func():
-  garage_preview_root = null
-  garage_preview_body = null
-  win.queue_free()
- )
- hud.add_child(win)
- win.popup_centered()
+ get_tree().paused = false
+ SaveScript.save_data(save_data)
+ get_tree().change_scene_to_file("res://scenes/garage.tscn")
+
 
 func _notification(what: int) -> void:
  if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_PREDELETE:
