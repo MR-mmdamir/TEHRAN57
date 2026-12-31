@@ -350,7 +350,7 @@ func _build_car() -> void:
  car_collision.position = Vector3(0, 0.62, 0)
  car.add_child(car_collision)
  var tire_mat := _mat(Color(0.025, 0.025, 0.028))
- car_body_mesh = PeykanModel.build(car, Economy.selected_color(save_data))
+ car_body_mesh = PeykanModel.build(car, Color(0.035,0.20,0.62))
  for x in [-0.88, 0.88]:
   for z in [-1.35, 1.35]:
    var wheel := VehicleWheel3D.new()
