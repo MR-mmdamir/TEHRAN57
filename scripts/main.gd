@@ -29,6 +29,10 @@ var rain_audio_player: AudioStreamPlayer
 var engine_audio_player: AudioStreamPlayer
 var engine_playback: AudioStreamGeneratorPlayback
 var engine_audio_phase := 0.0
+var wind_audio_player: AudioStreamPlayer
+var wind_playback: AudioStreamGeneratorPlayback
+var wind_rng := RandomNumberGenerator.new()
+var wind_filter := 0.0
 var asphalt_material: StandardMaterial3D
 var city_streamer: Node3D
 var camera_distance_scale := 1.0
@@ -57,6 +61,7 @@ func _ready() -> void:
  _build_city_block()
  _build_car()
  _build_engine_audio()
+ _build_wind_audio()
  _apply_vehicle_upgrades()
  last_car_position = car.global_position
  distance_mission_active = bool(save_data.get("mission_active",false))
@@ -77,6 +82,7 @@ func _process(delta: float) -> void:
  if is_instance_valid(garage_preview_root):
   garage_preview_root.rotate_y(delta * 0.32)
  _update_engine_audio()
+ _update_wind_audio()
  if is_instance_valid(car):
   speed_label.text = "سرعت: %d km/h" % int(car.linear_velocity.length() * 3.6)
   var moved := Vector2(car.global_position.x-last_car_position.x,car.global_position.z-last_car_position.z).length()
@@ -219,6 +225,31 @@ func _update_engine_audio() -> void:
    engine_audio_phase -= TAU
   var sample := (sin(engine_audio_phase) * 0.10 + sin(engine_audio_phase * 2.0) * 0.035 + sin(engine_audio_phase * 3.0) * 0.012) * (0.55 + throttle * 0.45)
   engine_playback.push_frame(Vector2(sample,sample))
+
+func _build_wind_audio() -> void:
+ wind_rng.randomize()
+ var generator := AudioStreamGenerator.new()
+ generator.mix_rate = 22050
+ generator.buffer_length = 0.18
+ wind_audio_player = AudioStreamPlayer.new()
+ wind_audio_player.name = "DrivingWindAudio"
+ wind_audio_player.stream = generator
+ wind_audio_player.volume_db = -48.0
+ add_child(wind_audio_player)
+ wind_audio_player.play()
+ wind_playback = wind_audio_player.get_stream_playback() as AudioStreamGeneratorPlayback
+
+func _update_wind_audio() -> void:
+ if wind_playback == null or not is_instance_valid(car):
+  return
+ var speed_ratio := clampf(car.linear_velocity.length() / 42.0,0.0,1.0)
+ wind_audio_player.volume_db = lerpf(-48.0,-19.0,speed_ratio)
+ var frames := wind_playback.get_frames_available()
+ for i in range(frames):
+  var noise := wind_rng.randf_range(-1.0,1.0)
+  wind_filter = lerpf(wind_filter,noise,0.34)
+  var sample := (noise * 0.012 + wind_filter * 0.018) * speed_ratio
+  wind_playback.push_frame(Vector2(sample,sample))
 
 func _build_rain_audio() -> void:
  var sample_rate := 22050
@@ -375,6 +406,10 @@ func _update_camera(delta: float = 0.016) -> void:
   Vector3(5.0,4.8,7.0)
  ]
  var desired_position: Vector3 = car.global_position + basis * offsets[camera_index] * camera_distance_scale + Vector3.UP * camera_height_offset
+ var speed_kmh := car.linear_velocity.length() * 3.6
+ var shake_strength := clampf(speed_kmh / 170.0,0.0,1.0) * 0.018
+ var shake_time := float(Time.get_ticks_msec()) * 0.018
+ desired_position += basis * Vector3(sin(shake_time),cos(shake_time*1.31)*0.55,0.0) * shake_strength
  var forward: Vector3 = -basis.z
  var look_target: Vector3
  if camera_index == 4 or camera_index == 3 or camera_index == 5:
@@ -396,7 +431,6 @@ func _update_camera(delta: float = 0.016) -> void:
  var smoothing := 5.5 if camera_index == 6 else 8.0
  var blend := 1.0 - exp(-maxf(delta,0.001) * smoothing)
  follow_camera.global_transform = follow_camera.global_transform.interpolate_with(desired_transform, blend)
- var speed_kmh := car.linear_velocity.length() * 3.6
  follow_camera.fov = lerpf(70.0, 78.0, clampf(speed_kmh / 180.0, 0.0, 1.0))
 
 func _physics_process(delta: float) -> void:
