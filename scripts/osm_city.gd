@@ -1,16 +1,19 @@
 extends Node3D
 
+const UrbanDetails = preload("res://scripts/urban_details.gd")
+const HistoricBazaar = preload("res://scripts/historic_bazaar_layout.gd")
+
 signal map_loaded(road_segments: int, buildings: int)
 
-@export var center_lat := 35.6892
-@export var center_lon := 51.3890
-@export var radius_degrees := 0.02
-@export var max_buildings := 1600
+@export var center_lat := 35.6768
+@export var center_lon := 51.4186
+@export var radius_degrees := 0.0065
+@export var max_buildings := 2400
 @export var chunk_size := 192.0
 @export var chunk_radius := 2
 @export var refresh_interval := 0.35
 
-const CACHE_PATH := "user://tehran57_osm_cache.json"
+const CACHE_PATH := "user://tehran57_bazaar_osm_cache_v2.json"
 const OVERPASS_URL := "https://overpass-api.de/api/interpreter?data="
 
 var request_node: HTTPRequest
@@ -23,6 +26,7 @@ var refresh_clock := 0.0
 var last_center_chunk := Vector2i(999999, 999999)
 var total_road_segments := 0
 var total_buildings := 0
+var using_offline_fallback := false
 
 func _ready() -> void:
  road_material = StandardMaterial3D.new()
@@ -81,6 +85,8 @@ func _process(delta: float) -> void:
   _refresh_chunks(false)
 
 func fetch_tehran() -> void:
+ # Load cached or offline district immediately; network data can replace it later.
+ _load_cached_data()
  var south := center_lat - radius_degrees
  var west := center_lon - radius_degrees
  var north := center_lat + radius_degrees
@@ -110,17 +116,17 @@ func _on_request_completed(result: int, response_code: int, _headers: PackedStri
 
 func _load_cached_data() -> void:
  if not FileAccess.file_exists(CACHE_PATH):
-  push_warning("داده ذخیره‌شده‌ای از نقشه تهران در دسترس نیست.")
-  map_loaded.emit(0,0)
+  push_warning("داده ذخیره‌شده‌ای از نقشه تهران در دسترس نیست؛ بارگذاری بازسازی آفلاین بازار و ارگ.")
+  _build_historic_fallback()
   return
  var cache := FileAccess.open(CACHE_PATH, FileAccess.READ)
  if cache == null:
-  map_loaded.emit(0,0)
+  _build_historic_fallback()
   return
  var parsed: Variant = JSON.parse_string(cache.get_as_text())
  if not parsed is Dictionary or not parsed.has("elements"):
-  push_warning("فایل حافظه محلی نقشه خراب یا ناقص است.")
-  map_loaded.emit(0,0)
+  push_warning("فایل حافظه محلی نقشه خراب یا ناقص است؛ استفاده از بازسازی آفلاین بازار و ارگ.")
+  _build_historic_fallback()
   return
  _build_records(parsed)
 
@@ -137,7 +143,9 @@ func _ensure_record(key: Vector2i) -> Dictionary:
   chunk_records[key] = {"roads": [], "buildings": []}
  return chunk_records[key]
 
-func _build_records(data: Dictionary) -> void:
+func _build_records(data: Dictionary, allow_fallback: bool = true) -> void:
+ if allow_fallback:
+  using_offline_fallback = false
  chunk_records.clear()
  loaded_chunks.clear()
  for child in get_children():
@@ -193,9 +201,17 @@ func _build_records(data: Dictionary) -> void:
    var record: Dictionary = _ensure_record(key)
    record["buildings"].append({"size":Vector3(sx,height,sz),"position":Vector3(center.x,height*0.5,center.z),"material":abs(int((min_x+min_z)*0.1))%building_materials.size()})
    total_buildings += 1
+ if total_road_segments == 0 and allow_fallback:
+  _build_historic_fallback()
+  return
  last_center_chunk = Vector2i(999999,999999)
  _refresh_chunks(true)
  map_loaded.emit(total_road_segments,total_buildings)
+
+func _build_historic_fallback() -> void:
+ using_offline_fallback = true
+ var elements: Array = HistoricBazaar.make_elements(center_lat,center_lon)
+ _build_records({"elements":elements},false)
 
 func _refresh_chunks(force: bool) -> void:
  if not is_instance_valid(target):
@@ -240,6 +256,7 @@ func _spawn_chunk(key: Vector2i) -> void:
   road.position = road_center
   road.rotation.y = road_rotation
   chunk.add_child(road)
+  UrbanDetails.build_roadside(chunk,road_center,delta,float(road_data["width"]),road_rotation)
   # Every streamed road surface gets a matching static collision slab.
   var road_body := StaticBody3D.new()
   road_body.name = "RoadCollision"

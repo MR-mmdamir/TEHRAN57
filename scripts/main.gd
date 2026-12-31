@@ -312,7 +312,7 @@ func _build_rain_audio() -> void:
  add_child(rain_audio_player)
 
 func _build_city_block() -> void:
- asphalt_material = _mat(Color(0.12, 0.14, 0.15), 0.98)
+ asphalt_material = _mat(Color(0.12,0.14,0.15),0.98)
  var asphalt_noise := NoiseTexture2D.new()
  var asphalt_noise_source := FastNoiseLite.new()
  asphalt_noise_source.frequency = 0.035
@@ -322,22 +322,10 @@ func _build_city_block() -> void:
  asphalt_noise.height = 256
  asphalt_noise.seamless = true
  asphalt_material.roughness_texture = asphalt_noise
- var asphalt := asphalt_material
- var concrete := _mat(Color(0.48, 0.47, 0.43))
- var ground := _mat(Color(0.36, 0.34, 0.29))
- _box(self, Vector3(3200, 0.5, 3200), Vector3(0, -0.25, 0), ground)
- # Procedural test grid only; it is not real Tehran GIS data.
- for i in range(-4, 5):
-  _box(self, Vector3(220, 0.08, 12), Vector3(0, 0.04, i * 42), asphalt, true)
-  _box(self, Vector3(12, 0.08, 220), Vector3(i * 42, 0.04, 0), asphalt, true)
- for x in range(-3, 4):
-  for z in range(-3, 4):
-   if abs(x) < 2 and abs(z) < 2:
-    continue
-   var h := 7.0 + float(((x * 17 + z * 11) % 5 + 5) % 5) * 2.2
-   var building := _box(self, Vector3(19, h, 19), Vector3(x * 42.0 + 20.0, h * 0.5, z * 42.0 + 20.0), concrete)
-   building.material_override = _mat(Color(0.48, 0.43, 0.36), 0.92)
-func _build_car() -> void:
+ # Large continuous safety ground prevents void exposure while streamed streets load.
+ var ground := _mat(Color(0.34,0.32,0.27),0.98)
+ _box(self,Vector3(1900,0.5,1900),Vector3(0,-0.25,0),ground,true)
+\nfunc _build_car() -> void:
  car = VehicleBody3D.new()
  car.name = "Peykan_Prototype"
  car.set_script(VehicleScript)
@@ -555,7 +543,7 @@ func _build_hud() -> void:
  hud.add_child(rpm_label)
  nitro_label = Label.new()
  nitro_label.text = "نیترو: 100%"
- nitro_label.position = Vector2(18, 150)
+ nitro_label.position = Vector2(18, 176)
  hud.add_child(nitro_label)
  var transmission_controls := HBoxContainer.new()
  transmission_controls.position = Vector2(18, maxf(18.0,screen_size.y-174.0))
@@ -603,7 +591,7 @@ func _build_hud() -> void:
   camera_tuning.add_child(adjust_button)
  mission_label = Label.new()
  mission_label.text = ("مأموریت: %.0f / ۲۰۰۰ متر" % distance_mission_progress) if distance_mission_active else "مأموریت: غیرفعال"
- mission_label.position = Vector2(18, 178)
+ mission_label.position = Vector2(18, 204)
  hud.add_child(mission_label)
  var reward := Button.new()
  reward.text = "مأموریت ۲ کیلومتر"
@@ -638,7 +626,7 @@ func _build_hud() -> void:
  hud.add_child(menu_button)
  var pause_button := Button.new()
  pause_button.text = "توقف"
- pause_button.position = Vector2(maxf(18.0,screen_size.x-140.0),106)
+ pause_button.position = Vector2(maxf(18.0,screen_size.x-140.0),150)
  pause_button.pressed.connect(_toggle_pause_overlay)
  hud.add_child(pause_button)
 
@@ -976,7 +964,7 @@ func _load_osm_city() -> void:
  city_streamer = city
  add_child(city)
  city.map_loaded.connect(func(roads: int, buildings: int):
-  status_label.text = "دادهٔ OSM تهران: %d قطعه خیابان، %d ساختمان" % [roads,buildings]
+  status_label.text = ("بازسازی آفلاین بازار و ارگ" if bool(city.get("using_offline_fallback")) else "نقشه OSM تهران") + ": %d قطعه خیابان، %d ساختمان" % [roads,buildings]
   if is_instance_valid(performance_telemetry):
    performance_telemetry.record_event("osm_map_loaded", "roads=%d buildings=%d" % [roads,buildings])
  )
