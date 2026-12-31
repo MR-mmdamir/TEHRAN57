@@ -11,8 +11,8 @@ func _run() -> void:
  await process_frame
  UrbanDetails.build_roadside(chunk,Vector3.ZERO,Vector3(0,0,60),8.0,0.0)
  await process_frame
- var sidewalks := chunk.find_children("Sidewalk","MeshInstance3D",true,false).size()
- var curbs := chunk.find_children("Curb","MeshInstance3D",true,false).size()
+ var sidewalks := chunk.find_children("Sidewalk_*","MeshInstance3D",true,false).size()
+ var curbs := chunk.find_children("Curb_*","MeshInstance3D",true,false).size()
  var collisions := chunk.find_children("*","StaticBody3D",true,false).size()
  var has_tree := not chunk.find_children("StreetTree","Node3D",true,false).is_empty()
  var has_lamp := not chunk.find_children("PeriodStreetLamp","Node3D",true,false).is_empty()
