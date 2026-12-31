@@ -307,13 +307,13 @@ func _build_car() -> void:
  car = VehicleBody3D.new()
  car.name = "Peykan_Prototype"
  car.set_script(VehicleScript)
+ car.contact_monitor = true
+ car.max_contacts_reported = 8
  add_child(car)
  car.position = Vector3(0, 0.55, 0)
  car.mass = 1120.0
  car.linear_damp = 0.12
  car.angular_damp = 1.8
- car.contact_monitor = true
- car.max_contacts_reported = 8
  var car_collision := CollisionShape3D.new()
  var car_shape := BoxShape3D.new()
  car_shape.size = Vector3(2.0, 1.6, 4.1)
