@@ -395,13 +395,16 @@ func _build_main_menu() -> void:
  dim.color = Color(0.018,0.028,0.045,0.94)
  dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
  main_menu_root.add_child(dim)
+ var menu_viewport := get_viewport().get_visible_rect().size
+ var panel_width := minf(410.0, menu_viewport.x - 24.0)
+ var panel_height := minf(630.0, menu_viewport.y - 24.0)
  var panel := PanelContainer.new()
  panel.set_anchors_preset(Control.PRESET_CENTER)
- panel.offset_left = -205
- panel.offset_top = -315
- panel.offset_right = 205
- panel.offset_bottom = 315
- panel.custom_minimum_size = Vector2(410,630)
+ panel.offset_left = -panel_width * 0.5
+ panel.offset_top = -panel_height * 0.5
+ panel.offset_right = panel_width * 0.5
+ panel.offset_bottom = panel_height * 0.5
+ panel.custom_minimum_size = Vector2(panel_width,panel_height)
  var style := StyleBoxFlat.new()
  style.bg_color = Color(0.055,0.075,0.095,0.98)
  style.border_color = Color(0.72,0.57,0.30,1.0)
@@ -413,9 +416,14 @@ func _build_main_menu() -> void:
  style.content_margin_bottom = 20
  panel.add_theme_stylebox_override("panel",style)
  main_menu_root.add_child(panel)
+ var scroll := ScrollContainer.new()
+ scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+ scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+ panel.add_child(scroll)
  var layout := VBoxContainer.new()
+ layout.size_flags_horizontal = Control.SIZE_EXPAND_FILL
  layout.add_theme_constant_override("separation",7)
- panel.add_child(layout)
+ scroll.add_child(layout)
  var title := Label.new()
  title.text = "TEHRAN 57"
  title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
