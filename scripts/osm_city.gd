@@ -1,5 +1,7 @@
 extends Node3D
 
+const UrbanDetails = preload("res://scripts/urban_details.gd")
+
 signal map_loaded(road_segments: int, buildings: int)
 
 @export var center_lat := 35.6892
@@ -240,6 +242,7 @@ func _spawn_chunk(key: Vector2i) -> void:
   road.position = road_center
   road.rotation.y = road_rotation
   chunk.add_child(road)
+  UrbanDetails.build_roadside(chunk,road_center,delta,float(road_data["width"]),road_rotation)
   # Every streamed road surface gets a matching static collision slab.
   var road_body := StaticBody3D.new()
   road_body.name = "RoadCollision"
