@@ -2,14 +2,28 @@ extends RefCounted
 const SAVE_PATH := "user://tehran57_save.json"
 static func load_data() -> Dictionary:
  if not FileAccess.file_exists(SAVE_PATH):
-  return {"credits":0,"owned_vehicles":["peykan_1357"],"selected_vehicle":"peykan_1357"}
+  return _default_data()
  var file := FileAccess.open(SAVE_PATH,FileAccess.READ)
  if file == null:
-  return {"credits":0,"owned_vehicles":["peykan_1357"],"selected_vehicle":"peykan_1357"}
+  return _default_data()
  var parsed: Variant = JSON.parse_string(file.get_as_text())
  if parsed is Dictionary:
-  return parsed
- return {"credits":0,"owned_vehicles":["peykan_1357"],"selected_vehicle":"peykan_1357"}
+  var data: Dictionary = parsed
+  _migrate(data)
+  return data
+ return _default_data()
+
+static func _default_data() -> Dictionary:
+ return {"credits":0,"owned_vehicles":["peykan_1357"],"selected_vehicle":"peykan_1357","transactions":[],"income_total":0,"expense_total":0,"total_distance_m":0.0,"distance_milestones":0,"mission_completed_count":0}
+
+static func _migrate(data: Dictionary) -> void:
+ for key in _default_data().keys():
+  if not data.has(key):
+   data[key] = _default_data()[key]
+ if not data["owned_vehicles"] is Array:
+  data["owned_vehicles"] = ["peykan_1357"]
+ if "peykan_1357" not in data["owned_vehicles"]:
+  data["owned_vehicles"].append("peykan_1357")
 static func save_data(data: Dictionary) -> void:
  var file := FileAccess.open(SAVE_PATH,FileAccess.WRITE)
  if file != null:
