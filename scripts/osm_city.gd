@@ -113,17 +113,17 @@ func _on_request_completed(result: int, response_code: int, _headers: PackedStri
 
 func _load_cached_data() -> void:
  if not FileAccess.file_exists(CACHE_PATH):
-  push_warning("داده ذخیره‌شده‌ای از نقشه تهران در دسترس نیست.")
-  map_loaded.emit(0,0)
+  push_warning("داده ذخیره‌شده‌ای از نقشه تهران در دسترس نیست؛ بارگذاری بازسازی آفلاین بازار و ارگ.")
+  _build_historic_fallback()
   return
  var cache := FileAccess.open(CACHE_PATH, FileAccess.READ)
  if cache == null:
-  map_loaded.emit(0,0)
+  _build_historic_fallback()
   return
  var parsed: Variant = JSON.parse_string(cache.get_as_text())
  if not parsed is Dictionary or not parsed.has("elements"):
-  push_warning("فایل حافظه محلی نقشه خراب یا ناقص است.")
-  map_loaded.emit(0,0)
+  push_warning("فایل حافظه محلی نقشه خراب یا ناقص است؛ استفاده از بازسازی آفلاین بازار و ارگ.")
+  _build_historic_fallback()
   return
  _build_records(parsed)
 
@@ -196,9 +196,16 @@ func _build_records(data: Dictionary, allow_fallback: bool = true) -> void:
    var record: Dictionary = _ensure_record(key)
    record["buildings"].append({"size":Vector3(sx,height,sz),"position":Vector3(center.x,height*0.5,center.z),"material":abs(int((min_x+min_z)*0.1))%building_materials.size()})
    total_buildings += 1
+ if total_road_segments == 0 and allow_fallback:
+  _build_historic_fallback()
+  return
  last_center_chunk = Vector2i(999999,999999)
  _refresh_chunks(true)
  map_loaded.emit(total_road_segments,total_buildings)
+
+func _build_historic_fallback() -> void:
+ var elements: Array = HistoricBazaar.make_elements(center_lat,center_lon)
+ _build_records({"elements":elements},false)
 
 func _refresh_chunks(force: bool) -> void:
  if not is_instance_valid(target):
