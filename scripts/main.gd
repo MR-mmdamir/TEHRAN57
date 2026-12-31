@@ -39,6 +39,7 @@ var menu_status_label: Label
 var day_phase := 0
 var garage_preview_root: Node3D
 var garage_preview_body: MeshInstance3D
+var vehicle_headlights: Array[SpotLight3D] = []
 var sun_light: DirectionalLight3D
 var performance_telemetry: RefCounted
 func _ready() -> void:
@@ -244,9 +245,39 @@ func _build_car() -> void:
    hub.rotation_degrees.z = 90
    hub.material_override = _mat(Color(0.62,0.64,0.65),0.28,0.75)
    wheel.add_child(hub)
+   _add_wheel_spokes(wheel)
  for x in [-0.65, 0.65]:
   _box(car, Vector3(0.34, 0.18, 0.06), Vector3(x, 0.78, -2.08), _mat(Color(1.0, 0.91, 0.68), 0.2), false)
  _box(car, Vector3(1.7, 0.12, 0.08), Vector3(0, 0.7, 2.08), _mat(Color(0.55, 0.05, 0.035)), false)
+ for x in [-0.62,0.62]:
+  var headlight := SpotLight3D.new()
+  headlight.position = Vector3(x,0.9,-2.02)
+  headlight.spot_range = 30.0
+  headlight.spot_angle = 30.0
+  headlight.light_energy = 2.4
+  headlight.shadow_enabled = false
+  headlight.visible = false
+  car.add_child(headlight)
+  vehicle_headlights.append(headlight)
+ _update_vehicle_lights()
+
+func _add_wheel_spokes(parent: Node3D) -> void:
+ for spoke_index in range(6):
+  var angle := TAU * float(spoke_index) / 6.0
+  var spoke := MeshInstance3D.new()
+  var spoke_mesh := BoxMesh.new()
+  spoke_mesh.size = Vector3(0.035,0.19,0.045)
+  spoke.mesh = spoke_mesh
+  spoke.position = Vector3(0.0,sin(angle)*0.105,cos(angle)*0.105)
+  spoke.rotation.x = angle
+  spoke.material_override = _mat(Color(0.66,0.68,0.69),0.3,0.78)
+  parent.add_child(spoke)
+
+func _update_vehicle_lights() -> void:
+ var lights_on := day_phase == 0 or weather_index == 5
+ for light in vehicle_headlights:
+  if is_instance_valid(light):
+   light.visible = lights_on
 func _build_camera() -> void:
  follow_camera = Camera3D.new()
  add_child(follow_camera)
@@ -505,6 +536,7 @@ func _cycle_time_of_day() -> void:
  sun_light.rotation_degrees.x = rotations[day_phase]
  sun_light.light_energy = energies[day_phase]
  environment_resource.ambient_light_energy = [0.24,0.85,0.58,0.34][day_phase]
+ _update_vehicle_lights()
  if is_instance_valid(menu_status_label):
   menu_status_label.text = ["شب","ظهر","غروب","طلوع"][day_phase]
 
@@ -685,6 +717,7 @@ func _next_weather() -> void:
    environment_resource.background_mode = Environment.BG_COLOR
    environment_resource.background_color = Color(0.025,0.035,0.07)
    environment_resource.ambient_light_energy = 0.12
+ _update_vehicle_lights()
  status_label.text = "آب‌وهوا: " + weather_modes[weather_index]
 
 func _next_driving_mode() -> void:
@@ -774,6 +807,7 @@ func _open_garage() -> void:
    preview_wheel.position = Vector3(x,0.36,z)
    preview_wheel.material_override = _mat(Color(0.025,0.025,0.028),0.9)
    garage_preview_root.add_child(preview_wheel)
+   _add_wheel_spokes(preview_wheel)
  var preview_camera := Camera3D.new()
  preview_viewport.add_child(preview_camera)
  preview_camera.position = Vector3(4.8,2.8,5.8)
