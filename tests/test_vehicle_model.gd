@@ -7,6 +7,8 @@ func _initialize() -> void:
  assert(is_instance_valid(body))
  assert(body.mesh is ArrayMesh)
  assert(preview_root.get_child_count() >= 45)
+ assert(preview_root.has_meta("peykan_glass_material"))
+ assert(preview_root.get_meta("peykan_glass_material") is StandardMaterial3D)
  var glass_count := 0
  for node in preview_root.get_children():
   if node is MeshInstance3D and node.material_override is StandardMaterial3D:
