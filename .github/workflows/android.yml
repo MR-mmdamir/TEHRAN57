@@ -6,6 +6,7 @@ on:
 jobs:
   android:
     runs-on: ubuntu-latest
+    timeout-minutes: 35
     permissions:
       contents: read
     steps:
@@ -28,12 +29,36 @@ jobs:
         with:
           version: 4.4.1
           use-dotnet: false
-      - name: نصب قالب خروجی اندروید Godot
-        run: godot --headless --install-android-build-template
+      - name: کش قالب‌های خروجی Godot
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/godot/export_templates
+          key: godot-export-templates-4.4.1-stable
+      - name: نصب قالب خروجی اندروید Godot با محدودیت زمانی
+        timeout-minutes: 18
+        shell: bash
+        run: |
+          set -euo pipefail
+          TEMPLATE_DIR="$HOME/.local/share/godot/export_templates/4.4.1.stable"
+          if [ -d "$TEMPLATE_DIR" ] && find "$TEMPLATE_DIR" -type f | grep -q .; then
+            echo "Godot export templates already present in cache."
+          else
+            mkdir -p "$TEMPLATE_DIR"
+            echo "Installing Android build template (attempt 1/2)..."
+            if ! timeout --signal=TERM 8m godot --headless --install-android-build-template; then
+              echo "First template installation attempt failed or timed out; retrying once."
+              timeout --signal=TERM 8m godot --headless --install-android-build-template
+            fi
+          fi
+          echo "Installed template files:"
+          find "$HOME/.local/share/godot" -maxdepth 5 -type f | head -80
       - name: وارد کردن منابع پروژه
+        timeout-minutes: 5
         run: godot --headless --editor --path . --quit
       - name: ساخت APK آزمایشی قابل نصب
+        timeout-minutes: 15
         run: |
+          set -euo pipefail
           mkdir -p build
           godot --headless --path . --export-debug "Android" build/TEHRAN57-debug.apk
           test -s build/TEHRAN57-debug.apk
