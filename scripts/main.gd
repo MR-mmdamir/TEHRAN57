@@ -349,7 +349,7 @@ func _build_car() -> void:
  car.center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
  car.center_of_mass = Vector3(0.0,-0.22,0.08)
  add_child(car)
- car.position = Vector3(0, 0.68, 0)
+ car.position = Vector3(0, 0.58, 0)
  car.mass = 1120.0
  car.linear_damp = 0.12
  car.angular_damp = 1.8
@@ -519,7 +519,7 @@ func _recover_vehicle_if_needed(delta: float) -> void:
  var hit := get_world_3d().direct_space_state.intersect_ray(query)
  if not hit.is_empty() and hit.normal.y > 0.62 and p.y > hit.position.y + 0.35:
   var safe := car.global_transform
-  safe.origin.y = hit.position.y + 0.68
+  safe.origin.y = hit.position.y + 0.58
   last_safe_transform = safe
 
 func _has_obstacle_collision() -> bool:
