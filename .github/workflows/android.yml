@@ -24,8 +24,24 @@ jobs:
           packages: platform-tools
           accept-android-sdk-licenses: true
 
-      - name: نصب SDK موردنیاز
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: نصب SDK و ابزارهای لازم برای Android Export
+        shell: bash
+        run: |
+          set -euo pipefail
+          yes | sdkmanager --sdk_root="$ANDROID_HOME" --licenses
+          sdkmanager --sdk_root="$ANDROID_HOME" \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0" \
+            "cmdline-tools;latest" \
+            "cmake;3.10.2.4988404" \
+            "ndk;23.2.8568313"
+          test -x "$ANDROID_HOME/platform-tools/adb"
+          test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          test -x "$ANDROID_HOME/build-tools/35.0.0/aapt"
+          test -d "$ANDROID_HOME/ndk/23.2.8568313"
+          test -d "$ANDROID_HOME/cmake/3.10.2.4988404"
+          echo "Android SDK, NDK, CMake and build-tools are installed."
 
       - name: نصب Godot
         uses: chickensoft-games/setup-godot@v2
@@ -103,9 +119,43 @@ jobs:
           echo "Validating installed Android templates..."
           test -s "$TEMPLATE_DIR/android_debug.apk"
           test -s "$TEMPLATE_DIR/android_release.apk"
+          TEMPLATE_VERSION="$(cat "$TEMPLATE_DIR/version.txt")"
+          echo "Template version: $TEMPLATE_VERSION"
+          [[ "$TEMPLATE_VERSION" == 4.4.1.stable* ]] || { echo "Export template version mismatch"; exit 1; }
           echo "Installed template directory: $TEMPLATE_DIR"
           find "$TEMPLATE_DIR" -maxdepth 1 -type f -printf '%f %s bytes\n' | sort
           echo "GODOT_TEMPLATE_DIR=$TEMPLATE_DIR" >> "$GITHUB_ENV"
+
+      - name: پیکربندی Editor Settings و کلید Debug استاندارد
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.config/godot" "$HOME/.android"
+          test -x "$JAVA_HOME/bin/java"
+          test -x "$ANDROID_HOME/platform-tools/adb"
+          if [[ ! -s "$HOME/.android/debug.keystore" ]]; then
+            keytool -genkeypair -v \
+              -keystore "$HOME/.android/debug.keystore" \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US" \
+              -deststoretype pkcs12
+          fi
+          cat > "$HOME/.config/godot/editor_settings-4.4.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/debug_keystore = "$HOME/.android/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          EOF
+          echo "Godot Android editor settings:"
+          cat "$HOME/.config/godot/editor_settings-4.4.tres"
+          keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey
 
       - name: وارد کردن منابع پروژه
         timeout-minutes: 10
@@ -121,8 +171,8 @@ jobs:
           test -s build/TEHRAN57-debug.apk
           file build/TEHRAN57-debug.apk
           unzip -tq build/TEHRAN57-debug.apk
-          apksigner verify --verbose --print-certs build/TEHRAN57-debug.apk
-          aapt dump badging build/TEHRAN57-debug.apk | tee build/apk-badging.txt
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs build/TEHRAN57-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging build/TEHRAN57-debug.apk | tee build/apk-badging.txt
           grep -F "package: name='com.mr.tehran57'" build/apk-badging.txt
           unzip -Z1 build/TEHRAN57-debug.apk | grep -E '^lib/arm64-v8a/.*\.so$'
           echo "APK validation completed."
