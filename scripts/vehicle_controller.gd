@@ -8,6 +8,7 @@ extends VehicleBody3D
 @export var nitro_capacity := 1.0
 var nitro_amount := 1.0
 var nitro_active := false
+var wet_grip_multiplier := 1.0
 var drive_mode := "آرکید"
 # -1 reverse, 0 neutral, 1..4 forward gears.
 var current_gear := 1
@@ -32,6 +33,12 @@ func gear_label() -> String:
 
 func set_nitro_active(active: bool) -> void:
  nitro_active = active
+
+func set_wet_weather(intensity: float) -> void:
+ wet_grip_multiplier = lerpf(1.0, 0.72, clampf(intensity, 0.0, 1.0))
+ for child in get_children():
+  if child is VehicleWheel3D:
+   child.wheel_friction_slip = 1.8 * wet_grip_multiplier
 
 func _physics_process(delta: float) -> void:
  var throttle := Input.get_action_strength("accelerate")
