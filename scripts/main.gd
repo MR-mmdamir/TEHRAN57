@@ -38,6 +38,7 @@ var distance_mission_active := false
 var distance_mission_progress := 0.0
 var last_saved_distance_m := 0.0
 var mission_label: Label
+var was_colliding := false
 var main_menu_root: Control
 var menu_status_label: Label
 var day_phase := 1
@@ -82,6 +83,15 @@ func _process(delta: float) -> void:
   last_car_position = car.global_position
   if moved < 25.0 and moved > 0.02:
    _record_driving_distance(moved)
+   var colliding := not car.get_colliding_bodies().is_empty()
+   if colliding and not was_colliding:
+    save_data["collision_free_run_id"] = int(save_data.get("collision_free_run_id",0)) + 1
+    save_data["collision_free_distance_m"] = 0.0
+    save_data["collision_free_milestones"] = 0
+    SaveScript.save_data(save_data)
+   elif not colliding and moved > 0.02:
+    _record_clean_distance(moved)
+   was_colliding = colliding
   if is_instance_valid(gear_label):
    gear_label.text = "دنده: " + str(car.call("gear_label"))
   if is_instance_valid(nitro_label):
@@ -271,6 +281,8 @@ func _build_car() -> void:
  car.mass = 1120.0
  car.linear_damp = 0.12
  car.angular_damp = 1.8
+ car.contact_monitor = true
+ car.max_contacts_reported = 8
  var car_collision := CollisionShape3D.new()
  var car_shape := BoxShape3D.new()
  car_shape.size = Vector3(2.0, 1.6, 4.1)
@@ -718,7 +730,22 @@ func _record_driving_distance(meters: float) -> void:
  if crossed_save_interval or mission_completed or reward_paid:
   SaveScript.save_data(save_data)
   last_saved_distance_m = total
+  _update_money() 
+func _record_clean_distance(meters: float) -> void:
+ var clean_total := float(save_data.get("collision_free_distance_m",0.0)) + meters
+ save_data["collision_free_distance_m"] = clean_total
+ var reached := floori(clean_total / 1000.0)
+ var paid := int(save_data.get("collision_free_milestones",0))
+ var run_id := int(save_data.get("collision_free_run_id",0))
+ var reward_paid := false
+ while paid < reached:
+  paid += 1
+  reward_paid = Economy.add_income(save_data,100,"پاداش هر کیلومتر رانندگی بدون برخورد","clean_drive_" + str(run_id) + "_" + str(paid)) or reward_paid
+ save_data["collision_free_milestones"] = paid
+ if reward_paid:
+  SaveScript.save_data(save_data)
   _update_money()
+
 func _start_distance_mission() -> void:
  distance_mission_active = true
  distance_mission_progress = 0.0
