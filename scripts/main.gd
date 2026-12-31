@@ -320,6 +320,18 @@ func _build_hud() -> void:
  camera_button.position = Vector2(maxf(18.0,screen_size.x-140.0), maxf(18.0,screen_size.y-96.0))
  camera_button.pressed.connect(_next_camera)
  hud.add_child(camera_button)
+ var camera_tuning := HBoxContainer.new()
+ camera_tuning.position = Vector2(maxf(18.0,screen_size.x-300.0), maxf(18.0,screen_size.y-150.0))
+ hud.add_child(camera_tuning)
+ for spec in [["فاصله −",-0.1],["فاصله +",0.1],["زاویه −",-0.1],["زاویه +",0.1]]:
+  var adjust_button := Button.new()
+  adjust_button.text = spec[0]
+  adjust_button.custom_minimum_size = Vector2(68,42)
+  if str(spec[0]).begins_with("فاصله"):
+   adjust_button.pressed.connect(_adjust_camera_distance.bind(float(spec[1])))
+  else:
+   adjust_button.pressed.connect(_adjust_camera_height.bind(float(spec[1])))
+  camera_tuning.add_child(adjust_button)
  var reward := Button.new()
  reward.text = "پاداش آزمایشی +100"
  reward.position = Vector2(maxf(18.0,screen_size.x-260.0),18)
@@ -366,6 +378,9 @@ func _shift_down() -> void:
 
 func _adjust_camera_distance(amount: float) -> void:
  camera_distance_scale = clampf(camera_distance_scale + amount, 0.65, 1.5)
+
+func _adjust_camera_height(amount: float) -> void:
+ camera_height_offset = clampf(camera_height_offset + amount, -0.8, 1.4)
 func _earn_reward() -> void:
  save_data["credits"] = int(save_data.get("credits",0)) + 100
  SaveScript.save_data(save_data)
