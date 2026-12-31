@@ -546,6 +546,8 @@ func _update_camera(delta: float = 0.016) -> void:
   var blend := 1.0 - exp(-maxf(delta,0.001) * smoothing)
   follow_camera.global_transform = follow_camera.global_transform.interpolate_with(desired_transform, blend)
  follow_camera.fov = lerpf(70.0, 82.0, clampf(speed_kmh / 155.0, 0.0, 1.0))
+ if is_instance_valid(speed_blur_material):
+  speed_blur_material.set_shader_parameter("blur_strength", clampf((speed_kmh - 38.0) / 125.0, 0.0, 1.0))
 
 func _physics_process(delta: float) -> void:
  _recover_vehicle_if_needed(delta)
@@ -594,6 +596,40 @@ func _build_hud() -> void:
  root.mouse_filter = Control.MOUSE_FILTER_PASS
  hud.add_child(root)
  var screen_size := get_viewport().get_visible_rect().size
+ # Peripheral radial streaks are composited before HUD controls; the lower-center
+ # focus mask keeps the player car visually sharp in the chase camera.
+ var blur_layer := ColorRect.new()
+ blur_layer.name = "PeripheralSpeedBlur"
+ blur_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+ blur_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+ var blur_shader := Shader.new()
+ blur_shader.code = """
+shader_type canvas_item;
+render_mode unshaded;
+uniform sampler2D screen_texture : hint_screen_texture, filter_linear_mipmap;
+uniform float blur_strength : hint_range(0.0, 1.0) = 0.0;
+void fragment() {
+ vec2 uv = SCREEN_UV;
+ vec2 radial = uv - vec2(0.5, 0.53);
+ float radius = length(radial);
+ float peripheral = smoothstep(0.22, 0.72, radius);
+ float car_protection = 1.0 - smoothstep(0.12, 0.30, length((uv - vec2(0.5, 0.70)) * vec2(1.0, 1.35)));
+ float mask = peripheral * (1.0 - car_protection);
+ vec2 direction = normalize(radial + vec2(0.0001));
+ float amount = blur_strength * mask * 0.012;
+ vec4 blurred = texture(screen_texture, uv - direction * amount)
+  + texture(screen_texture, uv - direction * amount * 0.5)
+  + texture(screen_texture, uv)
+  + texture(screen_texture, uv + direction * amount * 0.5)
+  + texture(screen_texture, uv + direction * amount);
+ blurred *= 0.2;
+ COLOR = mix(texture(screen_texture, uv), blurred, blur_strength * mask * 0.88);
+}
+"""
+ speed_blur_material = ShaderMaterial.new()
+ speed_blur_material.shader = blur_shader
+ blur_layer.material = speed_blur_material
+ root.add_child(blur_layer)
  # Compact circular speedometer, inspired by the supplied mobile-driving reference.
  var dial := PanelContainer.new()
  dial.position = Vector2(18,18)
