@@ -13,15 +13,22 @@ var hud: CanvasLayer
 var speed_label: Label
 var money_label: Label
 var status_label: Label
+var gear_label: Label
+var nitro_label: Label
 var save_data: Dictionary
 var world_environment: WorldEnvironment
 var environment_resource: Environment
 var driving_modes := ["آرکید","واقعی","اسپرت","دریفت","آزاد"]
 var driving_mode_index := 0
-var weather_modes := ["آفتابی","ابری","بارانی","مه‌آلود","شب"]
+var weather_modes := ["آفتابی","ابری","بارانی معمولی","بارانی شدید","مه‌آلود","شب"]
 var weather_index := 0
 var car_body_mesh: MeshInstance3D
 var rain_particles: GPUParticles3D
+var rain_splash_particles: GPUParticles3D
+var asphalt_material: StandardMaterial3D
+var city_streamer: Node3D
+var camera_distance_scale := 1.0
+var camera_height_offset := 0.0
 var sun_light: DirectionalLight3D
 var performance_telemetry: RefCounted
 func _ready() -> void:
@@ -41,8 +48,14 @@ func _process(delta: float) -> void:
   performance_telemetry.sample(delta)
  if is_instance_valid(car):
   speed_label.text = "سرعت: %d km/h" % int(car.linear_velocity.length() * 3.6)
+  if is_instance_valid(gear_label):
+   gear_label.text = "دنده: " + str(car.call("gear_label"))
+  if is_instance_valid(nitro_label):
+   nitro_label.text = "نیترو: %d%%" % int(float(car.get("nitro_amount")) * 100.0)
   if is_instance_valid(rain_particles):
    rain_particles.global_position = car.global_position + Vector3(0,12,0)
+  if is_instance_valid(rain_splash_particles):
+   rain_splash_particles.global_position = car.global_position + Vector3(0,-0.12,0)
 func _mat(color: Color, roughness := 0.85, metallic := 0.0) -> StandardMaterial3D:
  var m := StandardMaterial3D.new()
  m.albedo_color = color
@@ -105,9 +118,39 @@ func _build_environment() -> void:
  rain_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
  rain_mesh.material = rain_mat
  rain_particles.draw_pass_1 = rain_mesh
+ rain_process.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+ rain_process.emission_box_extents = Vector3(22.0, 10.0, 22.0)
+ rain_particles.local_coords = false
  add_child(rain_particles)
+ rain_splash_particles = GPUParticles3D.new()
+ rain_splash_particles.name = "WorldRainImpacts"
+ rain_splash_particles.amount = 280
+ rain_splash_particles.lifetime = 0.5
+ rain_splash_particles.emitting = false
+ rain_splash_particles.visibility_aabb = AABB(Vector3(-24,-1,-24),Vector3(48,4,48))
+ var splash_process := ParticleProcessMaterial.new()
+ splash_process.direction = Vector3.UP
+ splash_process.spread = 180.0
+ splash_process.initial_velocity_min = 0.5
+ splash_process.initial_velocity_max = 2.2
+ splash_process.gravity = Vector3(0,-5.0,0)
+ splash_process.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+ splash_process.emission_box_extents = Vector3(22.0,0.04,22.0)
+ splash_process.scale_min = 0.025
+ splash_process.scale_max = 0.075
+ rain_splash_particles.process_material = splash_process
+ var splash_mesh := QuadMesh.new()
+ splash_mesh.size = Vector2(0.10,0.10)
+ var splash_material := StandardMaterial3D.new()
+ splash_material.albedo_color = Color(0.72,0.82,0.9,0.45)
+ splash_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+ splash_mesh.material = splash_material
+ rain_splash_particles.draw_pass_1 = splash_mesh
+ rain_splash_particles.local_coords = false
+ add_child(rain_splash_particles)
 func _build_city_block() -> void:
- var asphalt := _mat(Color(0.12, 0.14, 0.15), 0.98)
+ asphalt_material = _mat(Color(0.12, 0.14, 0.15), 0.98)
+ var asphalt := asphalt_material
  var concrete := _mat(Color(0.48, 0.47, 0.43))
  var ground := _mat(Color(0.36, 0.34, 0.29))
  _box(self, Vector3(3200, 0.5, 3200), Vector3(0, -0.5, 0), ground)
@@ -179,16 +222,44 @@ func _build_camera() -> void:
  add_child(follow_camera)
  follow_camera.current = true
  _update_camera()
-func _update_camera(delta: float = 1.0) -> void:
+func _update_camera(delta: float = 0.016) -> void:
  if not is_instance_valid(follow_camera) or not is_instance_valid(car):
   return
- var offsets := [Vector3(0,4.4,8.5),Vector3(0,3.0,5.2),Vector3(0,7.0,13.0),Vector3(0,1.9,-1.0),Vector3(0,1.35,0.2),Vector3(0,0.8,-2.6),Vector3(5,5,7)]
- var desired_position: Vector3 = car.global_position + car.global_transform.basis * offsets[camera_index]
- var look_target := car.global_position + Vector3.UP
- var desired_basis := Basis.looking_at(look_target - desired_position, Vector3.UP)
+ var basis: Basis = car.global_transform.basis
+ var offsets := [
+  Vector3(0,4.4,8.5),
+  Vector3(0,3.0,5.2),
+  Vector3(0,6.8,12.5),
+  Vector3(0,1.30,-1.42),
+  Vector3(0,1.40,-0.38),
+  Vector3(0,0.78,-2.35),
+  Vector3(5.0,4.8,7.0)
+ ]
+ var desired_position: Vector3 = car.global_position + basis * offsets[camera_index] * camera_distance_scale + Vector3.UP * camera_height_offset
+ var forward: Vector3 = -basis.z
+ var look_target: Vector3
+ if camera_index == 4 or camera_index == 3 or camera_index == 5:
+  look_target = car.global_position + Vector3.UP * 1.28 + forward * (10.0 if camera_index == 4 else 7.0)
+ else:
+  look_target = car.global_position + Vector3.UP * 1.05 + forward * 2.2 + car.linear_velocity * 0.10
+ if camera_index != 4 and camera_index != 3 and camera_index != 5:
+  var query := PhysicsRayQueryParameters3D.create(car.global_position + Vector3.UP * 1.15, desired_position)
+  query.exclude = [car.get_rid()]
+  var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
+  if not hit.is_empty():
+   desired_position = hit.position + hit.normal * 0.32
+   desired_position.y = maxf(desired_position.y, car.global_position.y + 0.48)
+ var direction := look_target - desired_position
+ if direction.length_squared() < 0.001:
+  direction = -basis.z
+ var desired_basis := Basis.looking_at(direction.normalized(), Vector3.UP)
  var desired_transform := Transform3D(desired_basis, desired_position)
- var blend := 1.0 - exp(-maxf(delta,0.001) * 6.0)
+ var smoothing := 5.5 if camera_index == 6 else 8.0
+ var blend := 1.0 - exp(-maxf(delta,0.001) * smoothing)
  follow_camera.global_transform = follow_camera.global_transform.interpolate_with(desired_transform, blend)
+ var speed_kmh := car.linear_velocity.length() * 3.6
+ follow_camera.fov = lerpf(70.0, 78.0, clampf(speed_kmh / 180.0, 0.0, 1.0))
+
 func _physics_process(delta: float) -> void:
  _update_camera(delta)
 func _build_hud() -> void:
@@ -209,6 +280,33 @@ func _build_hud() -> void:
  status_label.text = "حالت رانندگی: آرکید | دوربین: CHASE"
  column.add_child(status_label)
  var screen_size := get_viewport().get_visible_rect().size
+ gear_label = Label.new()
+ gear_label.text = "دنده: 1"
+ gear_label.position = Vector2(18, 124)
+ hud.add_child(gear_label)
+ nitro_label = Label.new()
+ nitro_label.text = "نیترو: 100%"
+ nitro_label.position = Vector2(18, 150)
+ hud.add_child(nitro_label)
+ var transmission_controls := HBoxContainer.new()
+ transmission_controls.position = Vector2(18, maxf(18.0,screen_size.y-174.0))
+ hud.add_child(transmission_controls)
+ var down_button := Button.new()
+ down_button.text = "دنده −"
+ down_button.custom_minimum_size = Vector2(92,52)
+ down_button.pressed.connect(_shift_down)
+ transmission_controls.add_child(down_button)
+ var up_button := Button.new()
+ up_button.text = "دنده +"
+ up_button.custom_minimum_size = Vector2(92,52)
+ up_button.pressed.connect(_shift_up)
+ transmission_controls.add_child(up_button)
+ var nitro_button := Button.new()
+ nitro_button.text = "نیترو"
+ nitro_button.custom_minimum_size = Vector2(92,52)
+ nitro_button.button_down.connect(func(): car.call("set_nitro_active", true))
+ nitro_button.button_up.connect(func(): car.call("set_nitro_active", false))
+ transmission_controls.add_child(nitro_button)
  var controls := HBoxContainer.new()
  controls.position = Vector2(18, maxf(18.0,screen_size.y-96.0))
  hud.add_child(controls)
@@ -256,8 +354,18 @@ func _add_hold_button(parent: Node, caption: String, action: String) -> void:
  parent.add_child(button)
 func _next_camera() -> void:
  camera_index = (camera_index + 1) % camera_modes.size()
- status_label.text = "حالت رانندگی: آرکید | دوربین: " + camera_modes[camera_index]
- _update_camera()
+ status_label.text = "دوربین: " + camera_modes[camera_index]
+
+func _shift_up() -> void:
+ if is_instance_valid(car):
+  car.call("shift_up")
+
+func _shift_down() -> void:
+ if is_instance_valid(car):
+  car.call("shift_down")
+
+func _adjust_camera_distance(amount: float) -> void:
+ camera_distance_scale = clampf(camera_distance_scale + amount, 0.65, 1.5)
 func _earn_reward() -> void:
  save_data["credits"] = int(save_data.get("credits",0)) + 100
  SaveScript.save_data(save_data)
@@ -270,6 +378,7 @@ func _load_osm_city() -> void:
  var city := Node3D.new()
  city.name = "OpenStreetMapTehran"
  city.set_script(OSMCity)
+ city_streamer = city
  add_child(city)
  city.map_loaded.connect(func(roads: int, buildings: int):
   status_label.text = "دادهٔ OSM تهران: %d قطعه خیابان، %d ساختمان" % [roads,buildings]
@@ -281,36 +390,53 @@ func _load_osm_city() -> void:
 
 func _next_weather() -> void:
  weather_index = (weather_index + 1) % weather_modes.size()
+ var wet := weather_index == 2 or weather_index == 3
+ var intensity := 1.0 if weather_index == 3 else 0.45
+ rain_particles.emitting = wet
+ rain_splash_particles.emitting = wet
+ rain_particles.amount = 650 if weather_index == 2 else 1450
+ rain_splash_particles.amount = 160 if weather_index == 2 else 320
+ if is_instance_valid(asphalt_material):
+  asphalt_material.roughness = lerpf(0.98,0.25,intensity) if wet else 0.98
+  asphalt_material.metallic = 0.14 if wet else 0.0
+ if is_instance_valid(city_streamer):
+  city_streamer.call("set_wetness",wet,intensity)
  match weather_index:
   0:
    environment_resource.background_mode = Environment.BG_SKY
    environment_resource.fog_enabled = false
-   rain_particles.emitting = false
    sun_light.light_energy = 1.15
    environment_resource.ambient_light_energy = 0.8
    environment_resource.tonemap_exposure = 1.0
   1:
-   rain_particles.emitting = false
+   environment_resource.background_mode = Environment.BG_SKY
    environment_resource.fog_enabled = false
    sun_light.light_energy = 0.75
    environment_resource.ambient_light_energy = 0.55
    environment_resource.tonemap_exposure = 0.9
   2:
-   rain_particles.emitting = true
    environment_resource.fog_enabled = false
    sun_light.light_energy = 0.45
    environment_resource.ambient_light_energy = 0.38
    environment_resource.tonemap_exposure = 0.78
   3:
+   environment_resource.fog_enabled = true
+   environment_resource.fog_density = 0.012
+   sun_light.light_energy = 0.30
+   environment_resource.ambient_light_energy = 0.30
+   environment_resource.tonemap_exposure = 0.72
+  4:
    rain_particles.emitting = false
+   rain_splash_particles.emitting = false
    environment_resource.fog_enabled = true
    environment_resource.fog_density = 0.025
    sun_light.light_energy = 0.28
    environment_resource.background_mode = Environment.BG_COLOR
    environment_resource.background_color = Color(0.55,0.58,0.6)
    environment_resource.ambient_light_energy = 0.35
-  4:
+  5:
    rain_particles.emitting = false
+   rain_splash_particles.emitting = false
    environment_resource.fog_enabled = false
    sun_light.light_energy = 0.08
    environment_resource.background_mode = Environment.BG_COLOR
