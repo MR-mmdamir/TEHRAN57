@@ -15,7 +15,7 @@ const OVERPASS_URL := "https://overpass-api.de/api/interpreter?data="
 
 var request_node: HTTPRequest
 var road_material: StandardMaterial3D
-var building_materials: Array[StandardMaterial3D] = []
+var building_materials: Array[Material] = []
 var target: Node3D
 var chunk_records: Dictionary = {}
 var loaded_chunks: Dictionary = {}
@@ -28,10 +28,35 @@ func _ready() -> void:
  road_material = StandardMaterial3D.new()
  road_material.albedo_color = Color(0.105, 0.115, 0.12)
  road_material.roughness = 0.96
- for c in [Color(0.62,0.56,0.46),Color(0.72,0.67,0.56),Color(0.49,0.48,0.43),Color(0.78,0.73,0.64)]:
-  var m := StandardMaterial3D.new()
-  m.albedo_color = c
-  m.roughness = 0.9
+ var road_noise := NoiseTexture2D.new()
+ var road_noise_source := FastNoiseLite.new()
+ road_noise_source.frequency = 0.035
+ road_noise_source.fractal_octaves = 3
+ road_noise.noise = road_noise_source
+ road_noise.width = 256
+ road_noise.height = 256
+ road_noise.seamless = true
+ road_material.roughness_texture = road_noise
+ var facade_shader := Shader.new()
+ facade_shader.code = """
+shader_type spatial;
+render_mode diffuse_burley, specular_schlick_ggx;
+uniform vec4 facade_color : source_color = vec4(0.62, 0.56, 0.46, 1.0);
+uniform vec4 window_color : source_color = vec4(0.12, 0.19, 0.23, 1.0);
+void fragment() {
+ vec2 tiled_uv = UV * vec2(3.2, 7.0);
+ vec2 cell = fract(tiled_uv);
+ float window_mask = step(0.13, cell.x) * (1.0 - step(0.87, cell.x)) * step(0.16, cell.y) * (1.0 - step(0.84, cell.y));
+ ALBEDO = mix(facade_color.rgb, window_color.rgb, window_mask);
+ ROUGHNESS = mix(0.9, 0.28, window_mask);
+ METALLIC = 0.04 * window_mask;
+}
+"""
+ for facade_color in [Color(0.62,0.56,0.46),Color(0.72,0.67,0.56),Color(0.49,0.48,0.43),Color(0.78,0.73,0.64)]:
+  var m := ShaderMaterial.new()
+  m.shader = facade_shader
+  m.set_shader_parameter("facade_color",facade_color)
+  m.set_shader_parameter("window_color",Color(0.12,0.19,0.23,1.0))
   building_materials.append(m)
  request_node = HTTPRequest.new()
  request_node.timeout = 90.0
@@ -220,3 +245,23 @@ func _spawn_chunk(key: Vector2i) -> void:
   building.material_override = building_materials[int(building_data["material"])]
   building.position = building_data["position"]
   chunk.add_child(building)
+  var building_body := StaticBody3D.new()
+  building_body.name = "BuildingCollision"
+  var building_collision := CollisionShape3D.new()
+  var building_shape := BoxShape3D.new()
+  building_shape.size = building_data["size"]
+  building_collision.shape = building_shape
+  building_body.position = building_data["position"]
+  building_body.add_child(building_collision)
+  chunk.add_child(building_body)
+
+
+func set_wetness(enabled: bool, intensity: float = 1.0) -> void:
+ if road_material == null:
+  return
+ if enabled:
+  road_material.roughness = lerpf(0.96, 0.24, clampf(intensity, 0.0, 1.0))
+  road_material.metallic = lerpf(0.0, 0.16, clampf(intensity, 0.0, 1.0))
+ else:
+  road_material.roughness = 0.96
+  road_material.metallic = 0.0
