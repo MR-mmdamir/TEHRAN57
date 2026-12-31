@@ -4,7 +4,7 @@ func _initialize() -> void:
  call_deferred("_run")
 
 func _run() -> void:
- var game := load("res://scenes/main.tscn").instantiate()
+ var game: Variant = load("res://scenes/main.tscn").instantiate()
  root.add_child(game)
  await process_frame
  await physics_frame
