@@ -1,73 +1,150 @@
-name: Android APK build
+name: Android APK build and release
 on:
   push:
     branches: [main]
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   android:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
-    permissions:
-      contents: read
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+
       - name: راه‌اندازی جاوا
         uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
+
       - name: راه‌اندازی ابزارهای اندروید
         uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
           accept-android-sdk-licenses: true
+
       - name: نصب SDK موردنیاز
-        run: |
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
       - name: نصب Godot
         uses: chickensoft-games/setup-godot@v2
         with:
           version: 4.4.1
           use-dotnet: false
-      - name: کش قالب‌های خروجی Godot
-        uses: actions/cache@v4
-        with:
-          path: ~/.local/share/godot/export_templates
-          key: godot-export-templates-4.4.1-stable
-      - name: نصب قالب خروجی اندروید Godot با محدودیت زمانی
-        timeout-minutes: 18
+
+      - name: بررسی نسخه Godot و تنظیم مسیر قالب‌ها
         shell: bash
         run: |
           set -euo pipefail
-          TEMPLATE_DIR="$HOME/.local/share/godot/export_templates/4.4.1.stable"
-          if [ -d "$TEMPLATE_DIR" ] && find "$TEMPLATE_DIR" -type f | grep -q .; then
-            echo "Godot export templates already present in cache."
+          GODOT_VERSION="$(godot --version)"
+          echo "Godot reports: $GODOT_VERSION"
+          [[ "$GODOT_VERSION" == 4.4.1.stable* ]] || { echo "Unexpected Godot version"; exit 1; }
+          echo "GODOT_VERSION=$GODOT_VERSION" >> "$GITHUB_ENV"
+
+      - name: کش قالب‌های خروجی Godot
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/godot/export_templates/4.4.1.stable
+          key: godot-export-templates-4.4.1-stable-linux
+
+      - name: دریافت و نصب قالب رسمی Godot 4.4.1
+        timeout-minutes: 50
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="4.4.1-stable"
+          ARCHIVE="Godot_v4.4.1-stable_export_templates.tpz"
+          BASE_URL="https://github.com/godotengine/godot/releases/download/$VERSION"
+          TEMPLATE_ROOT="$HOME/.local/share/godot/export_templates"
+          TEMPLATE_DIR="$TEMPLATE_ROOT/4.4.1.stable"
+          TMP_DIR="$(mktemp -d)"
+          trap 'rm -rf "$TMP_DIR"' EXIT
+
+          mkdir -p "$TEMPLATE_ROOT"
+          if [[ -s "$TEMPLATE_DIR/android_debug.apk" && -s "$TEMPLATE_DIR/android_release.apk" ]]; then
+            echo "Matching Android export templates found in cache."
           else
+            rm -rf "$TEMPLATE_DIR"
             mkdir -p "$TEMPLATE_DIR"
-            echo "Installing Android build template (attempt 1/2)..."
-            if ! timeout --signal=TERM 8m godot --headless --install-android-build-template; then
-              echo "First template installation attempt failed or timed out; retrying once."
-              timeout --signal=TERM 8m godot --headless --install-android-build-template
-            fi
+            echo "Downloading official template archive from: $BASE_URL/$ARCHIVE"
+            curl --fail --location --show-error --retry 5 --retry-all-errors \
+              --connect-timeout 30 --max-time 2700 \
+              "$BASE_URL/$ARCHIVE" -o "$TMP_DIR/$ARCHIVE"
+            curl --fail --location --show-error --retry 5 --retry-all-errors \
+              --connect-timeout 30 --max-time 120 \
+              "$BASE_URL/SHA512-SUMS.txt" -o "$TMP_DIR/SHA512-SUMS.txt"
+
+            echo "Checking official SHA-512 checksum..."
+            awk -v name="$ARCHIVE" '$2 == name { print $1 "  " $2 }' \
+              "$TMP_DIR/SHA512-SUMS.txt" > "$TMP_DIR/template.sha512"
+            test -s "$TMP_DIR/template.sha512" || {
+              echo "Official SHA512-SUMS.txt has no entry for $ARCHIVE"
+              exit 1
+            }
+            (cd "$TMP_DIR" && sha512sum --check template.sha512)
+
+            echo "Testing archive integrity..."
+            unzip -tq "$TMP_DIR/$ARCHIVE"
+            echo "Archive contents (first entries):"
+            unzip -Z1 "$TMP_DIR/$ARCHIVE" | head -40
+
+            mkdir -p "$TMP_DIR/extracted"
+            unzip -q "$TMP_DIR/$ARCHIVE" -d "$TMP_DIR/extracted"
+            SOURCE_TEMPLATES="$TMP_DIR/extracted/templates"
+            test -d "$SOURCE_TEMPLATES" || {
+              echo "Expected templates/ directory is missing from official archive."
+              find "$TMP_DIR/extracted" -maxdepth 3 -type f | head -80
+              exit 1
+            }
+            cp -a "$SOURCE_TEMPLATES/." "$TEMPLATE_DIR/"
           fi
-          echo "Installed template files:"
-          find "$HOME/.local/share/godot" -maxdepth 5 -type f | head -80
+
+          echo "Validating installed Android templates..."
+          test -s "$TEMPLATE_DIR/android_debug.apk"
+          test -s "$TEMPLATE_DIR/android_release.apk"
+          echo "Installed template directory: $TEMPLATE_DIR"
+          find "$TEMPLATE_DIR" -maxdepth 1 -type f -printf '%f %s bytes\n' | sort
+          echo "GODOT_TEMPLATE_DIR=$TEMPLATE_DIR" >> "$GITHUB_ENV"
+
       - name: وارد کردن منابع پروژه
-        timeout-minutes: 5
+        timeout-minutes: 10
         run: godot --headless --editor --path . --quit
+
       - name: ساخت APK آزمایشی قابل نصب
-        timeout-minutes: 15
+        timeout-minutes: 20
+        shell: bash
         run: |
           set -euo pipefail
           mkdir -p build
           godot --headless --path . --export-debug "Android" build/TEHRAN57-debug.apk
           test -s build/TEHRAN57-debug.apk
           file build/TEHRAN57-debug.apk
-          unzip -t build/TEHRAN57-debug.apk
-      - name: بارگذاری APK
+          unzip -tq build/TEHRAN57-debug.apk
+          apksigner verify --verbose --print-certs build/TEHRAN57-debug.apk
+          aapt dump badging build/TEHRAN57-debug.apk | tee build/apk-badging.txt
+          grep -F "package: name='com.mr.tehran57'" build/apk-badging.txt
+          unzip -Z1 build/TEHRAN57-debug.apk | grep -E '^lib/arm64-v8a/.*\.so$'
+          echo "APK validation completed."
+
+      - name: ذخیره APK و گزارش اعتبارسنجی به‌عنوان Artifact
         uses: actions/upload-artifact@v4
         with:
           name: TEHRAN57-android-debug
-          path: build/TEHRAN57-debug.apk
+          path: |
+            build/TEHRAN57-debug.apk
+            build/apk-badging.txt
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 90
+
+      - name: انتشار نسخه آزمایشی در GitHub Releases
+        if: success() && github.event_name == 'push'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-build-${{ github.run_number }}
+          name: TEHRAN 57 Android build ${{ github.run_number }}
+          prerelease: true
+          generate_release_notes: true
+          files: |
+            build/TEHRAN57-debug.apk
+            build/apk-badging.txt
