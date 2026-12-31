@@ -245,6 +245,15 @@ func _spawn_chunk(key: Vector2i) -> void:
   building.material_override = building_materials[int(building_data["material"])]
   building.position = building_data["position"]
   chunk.add_child(building)
+  var building_body := StaticBody3D.new()
+  building_body.name = "BuildingCollision"
+  var building_collision := CollisionShape3D.new()
+  var building_shape := BoxShape3D.new()
+  building_shape.size = building_data["size"]
+  building_collision.shape = building_shape
+  building_body.position = building_data["position"]
+  building_body.add_child(building_collision)
+  chunk.add_child(building_body)
 
 
 func set_wetness(enabled: bool, intensity: float = 1.0) -> void:
