@@ -37,7 +37,7 @@ func _physics_process(delta: float) -> void:
  var throttle := Input.get_action_strength("accelerate")
  var brake_input := Input.get_action_strength("brake")
  var steer_input := Input.get_action_strength("steer_right") - Input.get_action_strength("steer_left")
- var forward_speed := global_transform.basis.z.dot(linear_velocity)
+ var forward_speed := -global_transform.basis.z.dot(linear_velocity)
  var speed := absf(forward_speed)
  var mode_power := 1.0
  var mode_steering := 1.0
