@@ -171,6 +171,15 @@ func _build_environment() -> void:
  add_child(rain_splash_particles)
 func _build_city_block() -> void:
  asphalt_material = _mat(Color(0.12, 0.14, 0.15), 0.98)
+ var asphalt_noise := NoiseTexture2D.new()
+ var asphalt_noise_source := FastNoiseLite.new()
+ asphalt_noise_source.frequency = 0.035
+ asphalt_noise_source.fractal_octaves = 3
+ asphalt_noise.noise = asphalt_noise_source
+ asphalt_noise.width = 256
+ asphalt_noise.height = 256
+ asphalt_noise.seamless = true
+ asphalt_material.roughness_texture = asphalt_noise
  var asphalt := asphalt_material
  var concrete := _mat(Color(0.48, 0.47, 0.43))
  var ground := _mat(Color(0.36, 0.34, 0.29))
