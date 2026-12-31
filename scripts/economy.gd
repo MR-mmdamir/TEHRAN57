@@ -30,7 +30,7 @@ static func add_income(data: Dictionary, amount: int, source: String, transactio
  return true
 
 static func _add_expense(data: Dictionary, amount: int, source: String, transaction_id: String) -> bool:
- if amount <= 0 or int(data.get("credits", 0)) < amount or _has_transaction(data, transaction_id):
+ if amount <= 0 or transaction_id.is_empty() or int(data.get("credits", 0)) < amount or _has_transaction(data, transaction_id):
   return false
  data["credits"] = int(data.get("credits", 0)) - amount
  data["expense_total"] = int(data.get("expense_total", 0)) + amount
@@ -62,8 +62,13 @@ static func buy(data: Dictionary, vehicle_id: String) -> bool:
  data["vehicle_colors"]=data.get("vehicle_colors",{})
  return true
 static func upgrade(data: Dictionary, key: String, cost: int) -> bool:
+ var allowed := ["engine","turbo","gearbox","suspension","brakes","steering","nitro","tires","rims"]
+ if key not in allowed or cost <= 0:
+  return false
  var upgrades: Dictionary=data.get("upgrades",{})
  var next_level := int(upgrades.get(key,0)) + 1
+ if next_level > 5:
+  return false
  if not _add_expense(data, cost, "ارتقای " + key, "upgrade:" + key + ":" + str(next_level)):
   return false
  upgrades[key]=next_level
