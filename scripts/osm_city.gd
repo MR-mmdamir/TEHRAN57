@@ -30,16 +30,22 @@ var using_offline_fallback := false
 
 func _ready() -> void:
  road_material = StandardMaterial3D.new()
- road_material.albedo_color = Color(0.105, 0.115, 0.12)
+ road_material.albedo_color = Color(0.52,0.54,0.56)
  road_material.roughness = 0.96
+ road_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+ road_material.uv1_scale = Vector3(5.5,5.5,5.5)
  var road_noise := NoiseTexture2D.new()
  var road_noise_source := FastNoiseLite.new()
- road_noise_source.frequency = 0.035
- road_noise_source.fractal_octaves = 3
+ road_noise_source.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+ road_noise_source.frequency = 0.075
+ road_noise_source.fractal_type = FastNoiseLite.FRACTAL_FBM
+ road_noise_source.fractal_octaves = 4
+ road_noise_source.fractal_gain = 0.58
  road_noise.noise = road_noise_source
- road_noise.width = 256
- road_noise.height = 256
+ road_noise.width = 512
+ road_noise.height = 512
  road_noise.seamless = true
+ road_material.albedo_texture = road_noise
  road_material.roughness_texture = road_noise
  var facade_shader := Shader.new()
  facade_shader.code = """
