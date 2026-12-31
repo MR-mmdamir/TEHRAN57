@@ -4,20 +4,25 @@ func _initialize() -> void:
  call_deferred("_run_ui_smoke")
 
 func _run_ui_smoke() -> void:
- var game = load("res://scenes/main.tscn").instantiate()
- root.add_child(game)
+ var menu: Variant = load("res://scenes/menu.tscn").instantiate()
+ root.add_child(menu)
  await process_frame
- assert(is_instance_valid(game.get("main_menu_root")))
- assert(game.get("main_menu_root").visible)
- paused = false
- game.call("_hide_main_menu")
- game.call("_open_garage")
+ assert(is_instance_valid(menu), "Dedicated menu scene must instantiate")
+ assert(is_instance_valid(menu.get("preview_root")), "Menu must render a 3D Peykan preview")
+ assert(menu.get_child_count() >= 2, "Menu must contain 3D background and UI")
+ menu.queue_free()
  await process_frame
- assert(is_instance_valid(game.get("garage_preview_root")))
- assert(is_instance_valid(game.get("garage_preview_body")))
- assert(game.get("garage_preview_body").mesh != null)
- print("PERSIAN_MENU_AND_3D_GARAGE_SMOKE_OK")
- game.queue_free()
+
+ var garage: Variant = load("res://scenes/garage.tscn").instantiate()
+ root.add_child(garage)
  await process_frame
- paused = false
+ assert(is_instance_valid(garage), "Dedicated garage scene must instantiate")
+ assert(is_instance_valid(garage.get("preview_root")), "Garage must render its 3D vehicle")
+ assert(is_instance_valid(garage.get("preview_body")), "Garage must build a distinct Peykan body mesh")
+ assert(garage.get("preview_body").mesh != null, "Garage body mesh must not be empty")
+ assert(is_instance_valid(garage.get("preview_camera")), "Garage must have an active preview camera")
+ assert(is_instance_valid(garage.get("preview_container")), "Garage must accept touch and mouse input")
+ print("INDEPENDENT_MENU_AND_360_GARAGE_SCENES_OK")
+ garage.queue_free()
+ await process_frame
  quit(0)
