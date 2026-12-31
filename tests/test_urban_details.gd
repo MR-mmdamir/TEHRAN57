@@ -3,6 +3,9 @@ extends SceneTree
 const UrbanDetails = preload("res://scripts/urban_details.gd")
 
 func _initialize() -> void:
+ call_deferred("_run")
+
+func _run() -> void:
  var chunk := Node3D.new()
  root.add_child(chunk)
  UrbanDetails.build_roadside(chunk,Vector3.ZERO,Vector3(0,0,60),8.0,0.0)
