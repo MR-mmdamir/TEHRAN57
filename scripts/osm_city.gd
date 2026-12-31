@@ -26,6 +26,7 @@ var refresh_clock := 0.0
 var last_center_chunk := Vector2i(999999, 999999)
 var total_road_segments := 0
 var total_buildings := 0
+var using_offline_fallback := false
 
 func _ready() -> void:
  road_material = StandardMaterial3D.new()
@@ -84,6 +85,8 @@ func _process(delta: float) -> void:
   _refresh_chunks(false)
 
 func fetch_tehran() -> void:
+ # Load cached or offline district immediately; network data can replace it later.
+ _load_cached_data()
  var south := center_lat - radius_degrees
  var west := center_lon - radius_degrees
  var north := center_lat + radius_degrees
@@ -141,6 +144,8 @@ func _ensure_record(key: Vector2i) -> Dictionary:
  return chunk_records[key]
 
 func _build_records(data: Dictionary, allow_fallback: bool = true) -> void:
+ if allow_fallback:
+  using_offline_fallback = false
  chunk_records.clear()
  loaded_chunks.clear()
  for child in get_children():
@@ -204,6 +209,7 @@ func _build_records(data: Dictionary, allow_fallback: bool = true) -> void:
  map_loaded.emit(total_road_segments,total_buildings)
 
 func _build_historic_fallback() -> void:
+ using_offline_fallback = true
  var elements: Array = HistoricBazaar.make_elements(center_lat,center_lon)
  _build_records({"elements":elements},false)
 
