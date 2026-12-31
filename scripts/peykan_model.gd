@@ -88,4 +88,35 @@ static func build(parent: Node3D, paint: Color) -> MeshInstance3D:
  wheel.material_override = chrome
  parent.add_child(wheel)
  _box(parent,Vector3(0.18,0.10,0.38),Vector3(0,1.15,-0.12),black)
+ # Period-correct cabin details visible from cockpit and exterior angles.
+ _box(parent,Vector3(1.32,0.42,0.12),Vector3(0,1.28,-0.25),interior)
+ _box(parent,Vector3(1.34,0.16,0.52),Vector3(0,1.13,0.55),interior)
+ for x in [-0.48,0.48]:
+  _box(parent,Vector3(0.52,0.52,0.16),Vector3(x,1.28,-0.28),interior)
+  _box(parent,Vector3(0.18,0.14,0.16),Vector3(x,1.62,-0.28),interior)
+ # Steering column, simple instrument binnacle and gear lever.
+ _cylinder(parent,0.045,0.38,Vector3(-0.48,1.22,-0.43),black,Vector3(90,0,0))
+ _box(parent,Vector3(0.52,0.16,0.14),Vector3(-0.48,1.37,-0.70),black)
+ for gauge_x in [-0.62,-0.47,-0.32]:
+  _cylinder(parent,0.045,0.025,Vector3(gauge_x,1.37,-0.775),chrome,Vector3(90,0,0))
+ _cylinder(parent,0.025,0.24,Vector3(0.18,1.25,-0.12),black)
+ _cylinder(parent,0.055,0.06,Vector3(0.18,1.37,-0.12),interior)
+ # Rear-view mirror and windshield wipers.
+ _box(parent,Vector3(0.24,0.055,0.045),Vector3(0,1.50,-0.84),black)
+ _box(parent,Vector3(0.38,0.025,0.045),Vector3(-0.28,1.02,-1.04),black,Vector3(-8,0,0))
+ _box(parent,Vector3(0.38,0.025,0.045),Vector3(0.28,1.02,-1.04),black,Vector3(-8,0,0))
+ # Exterior mirrors, door handles and side indicators.
+ for x in [-1.0,1.0]:
+  _box(parent,Vector3(0.10,0.045,0.20),Vector3(x*0.88,1.25,-0.92),chrome)
+  _box(parent,Vector3(0.18,0.14,0.22),Vector3(x*0.94,1.31,-0.96),black)
+  for z in [-0.46,0.48]:
+   _box(parent,Vector3(0.035,0.06,0.18),Vector3(x*0.94,1.04,z),chrome)
+  _box(parent,Vector3(0.10,0.08,0.06),Vector3(x*0.94,0.80,-1.83),lamp)
+ # Rear lamp clusters, license plates and exhaust outlet.
+ for x in [-0.68,0.68]:
+  _box(parent,Vector3(0.22,0.22,0.07),Vector3(x,0.82,2.19),red)
+  _box(parent,Vector3(0.22,0.07,0.07),Vector3(x,0.68,2.19),lamp)
+ _box(parent,Vector3(0.48,0.12,0.025),Vector3(0,0.77,-2.205),black)
+ _box(parent,Vector3(0.48,0.12,0.025),Vector3(0,0.72,2.205),black)
+ _cylinder(parent,0.055,0.24,Vector3(0.48,0.40,2.08),chrome,Vector3(90,0,0))
  return body
