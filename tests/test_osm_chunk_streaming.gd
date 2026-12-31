@@ -27,8 +27,8 @@ func _run_test() -> void:
   push_error("Expected 1 building, got %d" % city.total_buildings)
   quit(1)
   return
- if city.loaded_chunks.size() != 1:
-  push_error("Expected 1 loaded chunk near target, got %d" % city.loaded_chunks.size())
+ if city.loaded_chunks.size() != 2:
+  push_error("Expected 2 nearby chunks (road and building), got %d" % city.loaded_chunks.size())
   quit(1)
   return
  target.position = Vector3(700,0,0)
@@ -39,8 +39,8 @@ func _run_test() -> void:
   return
  target.position = Vector3.ZERO
  city._process(0.5)
- if city.loaded_chunks.size() != 1:
-  push_error("Nearby chunk did not reload")
+ if city.loaded_chunks.size() != 2:
+  push_error("Nearby chunks did not reload")
   quit(1)
   return
  print("OSM_CHUNK_STREAMING_SMOKE_OK")
