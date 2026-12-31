@@ -504,7 +504,7 @@ func _build_hud() -> void:
  _add_hold_button(controls,"دستی","handbrake")
  var camera_button := Button.new()
  camera_button.text = "دوربین"
- camera_button.position = Vector2(maxf(18.0,screen_size.x-140.0), maxf(18.0,screen_size.y-96.0))
+ camera_button.position = Vector2(maxf(18.0,screen_size.x-140.0), maxf(18.0,screen_size.y-240.0))
  camera_button.pressed.connect(_next_camera)
  hud.add_child(camera_button)
  var camera_tuning := HBoxContainer.new()
@@ -722,7 +722,9 @@ func _open_settings() -> void:
 func _add_hold_button(parent: Node, caption: String, action: String) -> void:
  var button := Button.new()
  button.text = caption
- button.custom_minimum_size = Vector2(105,72)
+ var viewport_width := get_viewport().get_visible_rect().size.x
+ var button_width := clampf(viewport_width * 0.17,56.0,105.0)
+ button.custom_minimum_size = Vector2(button_width,clampf(button_width * 0.68,42.0,72.0))
  button.button_down.connect(func(): Input.action_press(action))
  button.button_up.connect(func(): Input.action_release(action))
  parent.add_child(button)
