@@ -104,7 +104,7 @@ func _physics_process(delta: float) -> void:
   if forward_speed < -0.8:
    brake = maxf(brake, braking_force * 0.85)
   else:
-   var gear_limit := GEAR_LIMITS[gear_index] * mode_power
+   var gear_limit: float = GEAR_LIMITS[gear_index] * mode_power
    if gear_index == 4:
     gear_limit = maxf(gear_limit, speed_limit)
    if throttle > 0.0 and forward_speed < gear_limit:
