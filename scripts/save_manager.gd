@@ -28,7 +28,10 @@ static func _default_data() -> Dictionary:
   "distance_milestones": 0,
   "mission_completed_count": 0,
   "mission_active": false,
-  "mission_progress_m": 0.0
+  "mission_progress_m": 0.0,
+  "collision_free_run_id": 0,
+  "collision_free_distance_m": 0.0,
+  "collision_free_milestones": 0
  }
 
 static func _migrate(data: Dictionary) -> void:
