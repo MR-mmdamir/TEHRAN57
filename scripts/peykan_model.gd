@@ -87,6 +87,7 @@ static func build(parent: Node3D, paint: Color) -> MeshInstance3D:
  var rubber := _material(Color(0.025,0.026,0.028),0.94)
  var glass := _material(Color(0.11,0.19,0.22,0.78),0.16,0.05)
  glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+ parent.set_meta("peykan_glass_material",glass)
  var black := _material(Color(0.035,0.038,0.04),0.8)
  var lamp := _material(Color(0.95,0.88,0.68),0.2)
  var red := _material(Color(0.62,0.035,0.025),0.3)
