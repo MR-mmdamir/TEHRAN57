@@ -964,7 +964,8 @@ func _load_osm_city() -> void:
  city_streamer = city
  add_child(city)
  city.map_loaded.connect(func(roads: int, buildings: int):
-  status_label.text = ("بازسازی آفلاین بازار و ارگ" if bool(city.get("using_offline_fallback")) else "نقشه OSM تهران") + ": %d قطعه خیابان، %d ساختمان" % [roads,buildings]
+  var source_label := "نقشه تاریخی رقومی‌شده ۱۳۵۴" if bool(city.get("using_historic_dataset")) else ("بلوک‌آوت موقت بازار و ارگ" if bool(city.get("using_offline_fallback")) else "نقشه OSM تهران")
+  status_label.text = source_label + ": %d قطعه خیابان، %d ساختمان" % [roads,buildings]
   if is_instance_valid(performance_telemetry):
    performance_telemetry.record_event("osm_map_loaded", "roads=%d buildings=%d" % [roads,buildings])
  )
