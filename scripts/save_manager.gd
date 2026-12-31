@@ -14,7 +14,7 @@ static func load_data() -> Dictionary:
  return _default_data()
 
 static func _default_data() -> Dictionary:
- return {"credits":0,"owned_vehicles":["peykan_1357"],"selected_vehicle":"peykan_1357","transactions":[],"income_total":0,"expense_total":0,"total_distance_m":0.0,"distance_milestones":0,"mission_completed_count":0}
+ return {"credits":0,"owned_vehicles":["peykan_1357"],"selected_vehicle":"peykan_1357","transactions":[],"processed_transaction_ids":[],"income_total":0,"expense_total":0,"total_distance_m":0.0,"distance_milestones":0,"mission_completed_count":0,"mission_active":false,"mission_progress_m":0.0}
 
 static func _migrate(data: Dictionary) -> void:
  for key in _default_data().keys():
