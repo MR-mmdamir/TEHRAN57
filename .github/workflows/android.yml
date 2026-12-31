@@ -190,8 +190,8 @@ jobs:
         if: success() && github.event_name == 'push'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: android-build-${{ github.run_number }}
-          name: TEHRAN 57 Android build ${{ github.run_number }}
+          tag_name: v0.2.0-beta
+          name: TEHRAN 57 v0.2.0-beta
           prerelease: true
           generate_release_notes: true
           files: |
