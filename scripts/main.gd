@@ -495,6 +495,14 @@ func _build_hud() -> void:
  menu_button.pressed.connect(_show_main_menu)
  hud.add_child(menu_button)
 
+func _set_vehicle_glass_wet(enabled: bool, intensity: float = 1.0) -> void:
+ if not is_instance_valid(car) or not car.has_meta("peykan_glass_material"):
+  return
+ var glass: StandardMaterial3D = car.get_meta("peykan_glass_material")
+ glass.roughness = lerpf(0.16,0.52,clampf(intensity,0.0,1.0)) if enabled else 0.16
+ glass.metallic = 0.05 if not enabled else 0.12
+ glass.albedo_color = Color(0.11,0.19,0.22,0.78) if not enabled else Color(0.08,0.15,0.20,0.86)
+
 func _apply_graphics_quality() -> void:
  var quality_scale: float = [0.55,1.0,1.35][clampi(graphics_quality,0,2)]
  sun_light.shadow_enabled = graphics_quality >= 1
@@ -758,6 +766,7 @@ func _next_weather() -> void:
   city_streamer.call("set_wetness",wet,intensity)
  if is_instance_valid(car):
   car.call("set_wet_weather",intensity if wet else 0.0)
+ _set_vehicle_glass_wet(wet,intensity)
  match weather_index:
   0:
    environment_resource.background_mode = Environment.BG_SKY
