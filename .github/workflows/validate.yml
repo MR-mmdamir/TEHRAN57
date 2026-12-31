@@ -1,7 +1,7 @@
 name: Godot validation
 on:
   push:
-    branches: [main, feature/v0.3.0-beta, fix/v0.3.2-vehicle-ground-and-ui]
+    branches: [main, feature/v0.3.0-beta, fix/v0.3.2-vehicle-ground-and-ui, feature/v0.4.0-simulator-style]
   pull_request:
     branches: [main]
   workflow_dispatch:
