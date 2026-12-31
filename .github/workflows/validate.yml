@@ -25,6 +25,8 @@ jobs:
         run: godot --headless --path . --script res://tests/test_performance_telemetry.gd
       - name: Run OSM chunk streaming regression test
         run: timeout 45s godot --headless --path . --script res://tests/test_osm_chunk_streaming.gd
+      - name: Run procedural urban details and collision regression test
+        run: godot --headless --path . --script res://tests/test_urban_details.gd
       - name: Run vehicle ground collision and driving stability integration test
         run: timeout 60s godot --headless --path . --script res://tests/test_vehicle_ground_safety.gd
       - name: Run gearbox and nitro control regression test
