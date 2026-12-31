@@ -11,7 +11,11 @@ static func _read_dictionary(path: String) -> Dictionary:
  var file := FileAccess.open(path, FileAccess.READ)
  if file == null:
   return {}
- var parsed: Variant = JSON.parse_string(file.get_as_text())
+ var parser := JSON.new()
+ var parse_error := parser.parse(file.get_as_text())
+ if parse_error != OK:
+  return {}
+ var parsed: Variant = parser.data
  return parsed if parsed is Dictionary else {}
 
 static func load_data() -> Dictionary:
