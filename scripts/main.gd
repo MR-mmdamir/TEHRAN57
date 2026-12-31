@@ -368,6 +368,7 @@ func _build_car() -> void:
    cylinder.top_radius = 0.36
    cylinder.bottom_radius = 0.36
    cylinder.height = 0.22
+   wheel_visual.name = "WheelTire"
    wheel_visual.mesh = cylinder
    wheel_visual.rotation_degrees.z = 90
    wheel_visual.material_override = tire_mat
@@ -377,6 +378,7 @@ func _build_car() -> void:
    hub_mesh.top_radius = 0.145
    hub_mesh.bottom_radius = 0.145
    hub_mesh.height = 0.235
+   hub.name = "WheelHub"
    hub.mesh = hub_mesh
    hub.rotation_degrees.z = 90
    hub.material_override = _mat(Color(0.62,0.64,0.65),0.28,0.75)
@@ -669,6 +671,7 @@ func _build_main_menu() -> void:
  _add_menu_button(layout,"تنظیمات",_open_settings)
  _add_menu_button(layout,"انتخاب آب‌وهوا",_menu_cycle_weather)
  _add_menu_button(layout,"تغییر ساعت روز",_cycle_time_of_day)
+ _add_menu_button(layout,"راهنمای بازی",_show_help)
  _add_menu_button(layout,"اطلاعات بازیکن",_show_player_info)
  _add_menu_button(layout,"خروج",_exit_game)
  get_tree().paused = true
@@ -719,6 +722,25 @@ func _apply_time_of_day() -> void:
  sun_light.light_energy = energies[day_phase]
  environment_resource.ambient_light_energy = [0.24,0.85,0.58,0.34][day_phase]
  _update_vehicle_lights()
+
+func _show_help() -> void:
+ var win := Window.new()
+ win.title = "راهنمای رانندگی تهران ۵۷"
+ win.size = Vector2i(440,360)
+ win.transient = true
+ var layout := VBoxContainer.new()
+ layout.add_theme_constant_override("separation",10)
+ win.add_child(layout)
+ var guide := Label.new()
+ guide.text = "گاز: نگه‌دار\nترمز: کاهش سرعت\nفرمان: چپ و راست\nدنده −: خلاص و دنده عقب\nدنده +: دنده‌های جلو\nنیترو: فقط هنگام حرکت رو به جلو\nدوربین: تغییر بین هفت زاویه\nبرای دریافت پول، رانندگی کن و مأموریت ۲ کیلومتر را کامل کن."
+ guide.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+ layout.add_child(guide)
+ var close := Button.new()
+ close.text = "بستن"
+ close.pressed.connect(win.queue_free)
+ layout.add_child(close)
+ hud.add_child(win)
+ win.popup_centered()
 
 func _show_player_info() -> void:
  var distance_km := float(save_data.get("total_distance_m",0.0)) / 1000.0
@@ -1000,16 +1022,29 @@ func _apply_vehicle_upgrades() -> void:
  var suspension_level := int(upgrades.get("suspension",0))
  var brake_level := int(upgrades.get("brakes",0))
  var steering_level := int(upgrades.get("steering",0))
+ var nitro_level := int(upgrades.get("nitro",0))
+ var tires_level := int(upgrades.get("tires",0))
+ var rims_level := clampi(int(upgrades.get("rims",0)),0,5)
  car.set("acceleration",1450.0 + engine_level * 180.0 + turbo_level * 240.0)
- car.set("nitro_force",900.0 + turbo_level * 150.0)
+ car.set("nitro_force",900.0 + turbo_level * 150.0 + nitro_level * 260.0)
+ car.set("nitro_capacity",1.0 + nitro_level * 0.15)
+ car.set("nitro_amount",minf(float(car.get("nitro_amount")),1.0 + nitro_level * 0.15))
  car.set("max_speed",38.0 + gearbox_level * 2.2)
- car.set("braking_force",32.0 + brake_level * 4.0)
+ car.set("braking_force",38.0 + brake_level * 4.0)
  car.set("steering_limit",0.48 + steering_level * 0.025)
+ car.call("set_tire_grip_upgrade",tires_level)
+ var rim_colors := [
+  Color(0.62,0.64,0.65),Color(0.55,0.34,0.18),Color(0.82,0.84,0.86),
+  Color(0.18,0.19,0.21),Color(0.72,0.58,0.34),Color(0.92,0.92,0.92)
+ ]
  for child in car.get_children():
   if child is VehicleWheel3D:
    child.suspension_stiffness = 28.0 + suspension_level * 5.0
    child.damping_compression = 4.2 + suspension_level * 0.35
    child.damping_relaxation = 5.0 + suspension_level * 0.35
+   for wheel_part in child.get_children():
+    if wheel_part is MeshInstance3D and wheel_part.name == "WheelHub":
+     wheel_part.material_override = _mat(rim_colors[rims_level],0.28,0.75)
 
 func _purchase_upgrade(key: String, cost: int, info_label: Label) -> void:
  if Economy.upgrade(save_data,key,cost):
@@ -1115,6 +1150,18 @@ func _open_garage() -> void:
  steering.text = "فرمان‌پذیری — ۴۰۰ پول"
  steering.pressed.connect(func(): _purchase_upgrade("steering",400,info_label))
  layout.add_child(steering)
+ var nitro_upgrade := Button.new()
+ nitro_upgrade.text = "ارتقای مخزن و قدرت نیترو — ۸۰۰ پول"
+ nitro_upgrade.pressed.connect(func(): _purchase_upgrade("nitro",800,info_label))
+ layout.add_child(nitro_upgrade)
+ var tires_upgrade := Button.new()
+ tires_upgrade.text = "لاستیک و چسبندگی — ۶۵۰ پول"
+ tires_upgrade.pressed.connect(func(): _purchase_upgrade("tires",650,info_label))
+ layout.add_child(tires_upgrade)
+ var rims_upgrade := Button.new()
+ rims_upgrade.text = "رینگ اسپرت — ۵۵۰ پول"
+ rims_upgrade.pressed.connect(func(): _purchase_upgrade("rims",550,info_label))
+ layout.add_child(rims_upgrade)
  var close := Button.new()
  close.text = "بستن"
  close.pressed.connect(func():
