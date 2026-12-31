@@ -3,7 +3,7 @@ const VehicleScript = preload("res://scripts/vehicle_controller.gd")
 const SaveScript = preload("res://scripts/save_manager.gd")
 const Economy = preload("res://scripts/economy.gd")
 const OSMCity = preload("res://scripts/osm_city.gd")
-var car: CharacterBody3D
+var car: VehicleBody3D
 var follow_camera: Camera3D
 var camera_modes := ["CHASE", "CLOSE", "FAR", "HOOD", "COCKPIT", "BUMPER", "CINEMATIC"]
 var camera_index := 0
@@ -30,7 +30,7 @@ func _ready() -> void:
  _update_money()
 func _process(_delta: float) -> void:
  if is_instance_valid(car):
-  speed_label.text = "سرعت: %d km/h" % int(car.velocity.length() * 3.6)
+  speed_label.text = "سرعت: %d km/h" % int(car.linear_velocity.length() * 3.6)
 func _mat(color: Color, roughness := 0.85) -> StandardMaterial3D:
  var m := StandardMaterial3D.new()
  m.albedo_color = color
@@ -89,16 +89,19 @@ func _build_city_block() -> void:
    var building := _box(self, Vector3(19, h, 19), Vector3(x * 42.0 + 20.0, h * 0.5, z * 42.0 + 20.0), concrete)
    building.material_override = _mat(Color(0.48, 0.43, 0.36), 0.92)
 func _build_car() -> void:
- car = CharacterBody3D.new()
+ car = VehicleBody3D.new()
  car.name = "Peykan_Prototype"
  car.set_script(VehicleScript)
  add_child(car)
- car.position = Vector3(0, 1.1, 0)
+ car.position = Vector3(0, 0.9, 0)
+ car.mass = 1120.0
+ car.linear_damp = 0.12
+ car.angular_damp = 1.8
  var car_collision := CollisionShape3D.new()
  var car_shape := BoxShape3D.new()
  car_shape.size = Vector3(2.0, 1.6, 4.1)
  car_collision.shape = car_shape
- car_collision.position = Vector3(0, 0.85, 0)
+ car_collision.position = Vector3(0, 0.62, 0)
  car.add_child(car_collision)
  var body_mat := _mat(Economy.selected_color(save_data), 0.28)
  var glass_mat := _mat(Color(0.12, 0.2, 0.24), 0.12)
@@ -106,18 +109,29 @@ func _build_car() -> void:
  car_body_mesh = _box(car, Vector3(2.0, 0.62, 4.1), Vector3(0, 0.65, 0), body_mat, false)
  _box(car, Vector3(1.72, 0.72, 1.9), Vector3(0, 1.28, -0.12), body_mat, false)
  _box(car, Vector3(1.62, 0.55, 1.55), Vector3(0, 1.32, -0.13), glass_mat, false)
- for x in [-0.98, 0.98]:
+ for x in [-0.88, 0.88]:
   for z in [-1.35, 1.35]:
-   var wheel := MeshInstance3D.new()
-   var cylinder := CylinderMesh.new()
-   cylinder.top_radius = 0.38
-   cylinder.bottom_radius = 0.38
-   cylinder.height = 0.22
-   wheel.mesh = cylinder
-   wheel.rotation_degrees.z = 90
-   wheel.position = Vector3(x, 0.42, z)
-   wheel.material_override = tire_mat
+   var wheel := VehicleWheel3D.new()
+   wheel.name = ("Front" if z < 0.0 else "Rear") + ("Left" if x < 0.0 else "Right")
+   wheel.position = Vector3(x, 0.34, z)
+   wheel.wheel_radius = 0.36
+   wheel.suspension_rest_length = 0.22
+   wheel.suspension_stiffness = 28.0
+   wheel.damping_compression = 4.2
+   wheel.damping_relaxation = 5.0
+   wheel.wheel_friction_slip = 1.8
+   wheel.use_as_steering = z < 0.0
+   wheel.use_as_traction = z > 0.0
    car.add_child(wheel)
+   var wheel_visual := MeshInstance3D.new()
+   var cylinder := CylinderMesh.new()
+   cylinder.top_radius = 0.36
+   cylinder.bottom_radius = 0.36
+   cylinder.height = 0.22
+   wheel_visual.mesh = cylinder
+   wheel_visual.rotation_degrees.z = 90
+   wheel_visual.material_override = tire_mat
+   wheel.add_child(wheel_visual)
  for x in [-0.65, 0.65]:
   _box(car, Vector3(0.34, 0.18, 0.06), Vector3(x, 0.78, -2.08), _mat(Color(1.0, 0.91, 0.68), 0.2), false)
  _box(car, Vector3(1.7, 0.12, 0.08), Vector3(0, 0.7, 2.08), _mat(Color(0.55, 0.05, 0.035)), false)
