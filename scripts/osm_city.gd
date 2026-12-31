@@ -28,10 +28,20 @@ func _ready() -> void:
  road_material = StandardMaterial3D.new()
  road_material.albedo_color = Color(0.105, 0.115, 0.12)
  road_material.roughness = 0.96
+ var road_noise := NoiseTexture2D.new()
+ var road_noise_source := FastNoiseLite.new()
+ road_noise_source.frequency = 0.035
+ road_noise_source.fractal_octaves = 3
+ road_noise.noise = road_noise_source
+ road_noise.width = 256
+ road_noise.height = 256
+ road_noise.seamless = true
+ road_material.roughness_texture = road_noise
  for c in [Color(0.62,0.56,0.46),Color(0.72,0.67,0.56),Color(0.49,0.48,0.43),Color(0.78,0.73,0.64)]:
   var m := StandardMaterial3D.new()
   m.albedo_color = c
   m.roughness = 0.9
+  m.roughness_texture = road_noise
   building_materials.append(m)
  request_node = HTTPRequest.new()
  request_node.timeout = 90.0
