@@ -25,5 +25,7 @@ jobs:
         run: timeout 45s godot --headless --path . --script res://tests/test_osm_chunk_streaming.gd
       - name: Run gearbox and nitro control regression test
         run: godot --headless --path . --script res://tests/test_vehicle_transmission.gd
+      - name: Run all seven camera mode smoke tests
+        run: timeout 30s godot --headless --path . --script res://tests/test_camera_modes.gd
       - name: Validate startup
         run: timeout 20s godot --headless --path . --quit-after 3
