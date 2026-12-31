@@ -40,6 +40,7 @@ var camera_height_offset := 0.0
 var last_car_position := Vector3.ZERO
 var distance_mission_active := false
 var distance_mission_progress := 0.0
+var distance_mission_elapsed := 0.0
 var last_saved_distance_m := 0.0
 var mission_label: Label
 var was_colliding := false
@@ -66,6 +67,7 @@ func _ready() -> void:
  last_car_position = car.global_position
  distance_mission_active = bool(save_data.get("mission_active",false))
  distance_mission_progress = float(save_data.get("mission_progress_m",0.0))
+ distance_mission_elapsed = float(save_data.get("mission_elapsed_s",0.0))
  last_saved_distance_m = float(save_data.get("total_distance_m",0.0))
  _load_osm_city()
  _build_camera()
@@ -83,6 +85,18 @@ func _process(delta: float) -> void:
   garage_preview_root.rotate_y(delta * 0.32)
  _update_engine_audio()
  _update_wind_audio()
+ if distance_mission_active:
+  distance_mission_elapsed += delta
+  if distance_mission_elapsed > 180.0:
+   distance_mission_active = false
+   save_data["mission_active"] = false
+   save_data["mission_elapsed_s"] = 0.0
+   save_data["mission_progress_m"] = 0.0
+   distance_mission_progress = 0.0
+   status_label.text = "زمان مأموریت تمام شد."
+   SaveScript.save_data(save_data)
+  elif is_instance_valid(mission_label):
+   mission_label.text = "مأموریت: %.0f متر | %.0f ثانیه" % [distance_mission_progress,180.0-distance_mission_elapsed]
  if is_instance_valid(car):
   speed_label.text = "سرعت: %d km/h" % int(car.linear_velocity.length() * 3.6)
   var moved := Vector2(car.global_position.x-last_car_position.x,car.global_position.z-last_car_position.z).length()
@@ -755,6 +769,8 @@ func _record_driving_distance(meters: float) -> void:
    distance_mission_active = false
    save_data["mission_active"] = false
    save_data["mission_progress_m"] = 0.0
+   save_data["mission_elapsed_s"] = 0.0
+   distance_mission_elapsed = 0.0
    distance_mission_progress = 0.0
    mission_completed = true
    status_label.text = "مأموریت کامل شد؛ ۳۵۰ پول دریافت کردی."
@@ -785,10 +801,12 @@ func _start_distance_mission() -> void:
  distance_mission_progress = 0.0
  save_data["mission_active"] = true
  save_data["mission_progress_m"] = 0.0
+ distance_mission_elapsed = 0.0
+ save_data["mission_elapsed_s"] = 0.0
  SaveScript.save_data(save_data)
  if is_instance_valid(mission_label):
-  mission_label.text = "مأموریت: ۰ / ۲۰۰۰ متر"
- status_label.text = "به مسافت ۲ کیلومتر برس و ۳۵۰ پول جایزه بگیر."
+  mission_label.text = "مأموریت: ۰ متر | ۱۸۰ ثانیه"
+ status_label.text = "۲ کیلومتر را در کمتر از ۱۸۰ ثانیه طی کن و ۳۵۰ پول بگیر."
 func _update_money() -> void:
  if is_instance_valid(money_label):
   money_label.text = "پول: %d" % int(save_data.get("credits",0))
